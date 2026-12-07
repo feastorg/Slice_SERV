@@ -9080,8 +9080,8 @@
 		(layer "Edge.Cuts")
 		(uuid "4260f0a8-ef1b-41f3-bf98-9e2ac46a984a")
 	)
-	(gr_text "12V    IN    5V"
-		(at 187.4 113.3 90)
+	(gr_text "5V    IN    12V"
+		(at 187.4 113 90)
 		(layer "F.SilkS")
 		(uuid "3fea705a-229a-42e5-a633-378153a4ad34")
 		(effects

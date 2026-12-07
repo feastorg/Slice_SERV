@@ -22,7 +22,7 @@ connector.
 | J5 | M3: GND PWR PWM | as J3, PWM3 |
 | J6 | M4: GND PWR PWM | as J3, PWM4 |
 | J7 | M5: GND PWR PWM | as J3, PWM5 |
-| J9 | PWR SEL: 12V IN 5V (wrong, see below) | pin 1 +12V, pin 2 PWR, pin 3 +5V |
+| J9 | PWR SEL: 5V IN 12V | pin 1 +12V, pin 2 PWR, pin 3 +5V |
 | J10 | — | pin 1 PWR, pin 2 CSTM |
 | J8 | CSTM IN: − + | pin 1 CSTM (+), pin 2 GND (−) |
 | J1 | 5V I2C Connector (bottom side) | pin 1 GND, pin 2 +5V, pin 3 SDA, pin 4 SCL (JST-SH) |
@@ -30,10 +30,9 @@ connector.
 Pin 1 of each servo terminal (PWM) is the one at the top, nearest the top
 edge of the board.
 
-**The PWR SEL labels are reversed.** On J9 the silkscreen reads 12V, IN,
-5V from the bottom pin up, but the copper puts +12V on pin 1 (the top pin,
-square pad) and +5V on pin 3 (the bottom pin). A jumper on the pins marked
-"5V IN" puts +12V on every servo. Select the supply by pin number:
+J9 selects the servo supply. Its silkscreen reads 5V, IN, 12V from the
+bottom pin up, matching the copper: +12V on pin 1 (the top pin, square
+pad), PWR on pin 2 and +5V on pin 3 (the bottom pin).
 
 | Servo supply | Jumper |
 | --- | --- |
@@ -73,8 +72,7 @@ The status LED is on D7 here, not D5 as on most slices.
   (core v1 follow-ups: buck values, input parts, part numbers, the
   actuator e-stop gate and the silk title),
   [#2](https://github.com/feastorg/Slice_SERV/issues/2) (rev B dual-source
-  servo rail), and the reversed PWR SEL labels above, which no issue
-  tracks yet. Until #7's e-stop gate is fitted, a stop does not hold the
+  servo rail). Until #7's e-stop gate is fitted, a stop does not hold the
   servo outputs off in hardware.
 
 ## Use
