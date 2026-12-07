@@ -1,87 +1,91 @@
-<div align="center">
-  <!-- Title: -->
-  <a href="https://github.com/uwo-fast">
-    <img src="https://github.com/uwo-fast/.github/blob/main/branding/FAST%20Logo%20Orange%20on%20White%20Transparent.png" height="100">
-  </a>
-  <h2><a href="https://github.com/uwo-fast/Slice_SERV"> SERV Slice </a></h2>
-  <!-- Labels: -->
-  <!-- First row: -->
-  <a href="https://github.com/uwo-fast/.github/blob/main/collaborating.md">
-    <img src="https://img.shields.io/badge/Collaborators-Welcome-lightgreen" alt="Collaborators">
-  </a>
-  <a href="https://github.com/uwo-fast/.github/blob/main/contributing.md">
-    <img src="https://img.shields.io/badge/Contributions-Welcome-lightgreen" alt="Contributions">
-  </a>
-  <a href="https://www.appropedia.org/Category:FAST_literature_reviews">
-    <img src="https://img.shields.io/badge/Appropedia-Lit_Review-white" alt="Appropedia">
-  </a>
-  <a href="https://certification.oshwa.org/">
-    <img src="https://img.shields.io/badge/OSHWA-Incomplete-cc3300?style=flat-square" height="20" alt="OSHWA">
-    <!-- img src="https://img.shields.io/badge/OSHWA-Certified-darkgreen?style=flat-square" height="20" alt="OSHWA" -->       <!-- img src="https://img.shields.io/badge/OSHWA-Pending-darkorange?style=flat-square" height="20" alt="OSHWA" -->
-  </a>
-  <a href="https://osf.io/">
-    <img src="https://img.shields.io/badge/OSF-Project-lightblue" alt="OSF">
-  </a>
-  <a href="https://doi.org">
-    <img src="https://img.shields.io/badge/Paper-Unsubmitted-ff0066" alt="Paper">
-  </a>
-  <!-- Second row: -->
-  <br>
-  <a href="https://github.com/uwo-fast/Slice_SERV/blob/main/LICENSE">
-    <img src="https://img.shields.io/github/license/uwo-fast/Slice_SERV" alt="License">
-  </a>
-  <a href="https://github.com/uwo-fast/Slice_SERV">
-    <img src="https://img.shields.io/github/repo-size/uwo-fast/Slice_SERV" alt="Repo Size">
-  </a>
-  <a href="https://github.com/uwo-fast/Slice_SERV/issues">
-    <img src="https://img.shields.io/github/issues/uwo-fast/Slice_SERV" alt="Issues">
-  </a>
-  <a href="https://github.com/uwo-fast/Slice_SERV/network/members">
-    <img src="https://img.shields.io/github/forks/uwo-fast/Slice_SERV?style=social" alt="Forks">
-  </a>
-  <a href="https://github.com/uwo-fast/Slice_SERV/stargazers">
-    <img src="https://img.shields.io/github/stars/uwo-fast/Slice_SERV?style=social" alt="Stars">
-  </a>
-  <!-- Short description: -->
-  <h3>Servo Motor Control Slice for BREAD.</h3>
-</div>
+# Servo Controller (SERV)
 
+A five-channel hobby-servo slice. The Nano generates a PWM signal for each
+of five 3-wire servo outputs, and a jumper header selects the servo supply:
+the bus +12V, the slice's +5V, or a custom supply wired to its own terminal.
 
-## Introduction
-[Provide a brief introduction to the project, including the motivation and goals. Explain the significance and context of the research.]
+**Board:** S, 70 × 100 mm · **MCU:** Arduino Nano, socketed ·
+**Generation:** G3 · details in [`slice.yaml`](slice.yaml)
 
-## Project Overview
-[Describe the project in more detail. This section can be split into subsections if necessary.]
+**Site:** [schematic, board renders, fab outputs and case](https://feastorg.github.io/Slice_SERV/)
 
-## Installation
-[Provide instructions for installing any necessary software or hardware components.]
+## Connections
 
-## Usage
-[Explain how to use the project. Include examples and screenshots if applicable.]
+The servo terminals and the supply header sit on the right-hand (front)
+edge, top to bottom. On this board the bus socket is J2, so J1 is the I2C
+connector.
 
-### Basic Usage
-[Provide basic usage instructions.]
+| Ref | Label on the board | What it carries |
+| --- | --- | --- |
+| J3 | M1: GND PWR PWM | pin 1 PWM1, pin 2 servo supply (PWR), pin 3 GND |
+| J4 | M2: GND PWR PWM | as J3, PWM2 |
+| J5 | M3: GND PWR PWM | as J3, PWM3 |
+| J6 | M4: GND PWR PWM | as J3, PWM4 |
+| J7 | M5: GND PWR PWM | as J3, PWM5 |
+| J9 | PWR SEL: 12V IN 5V (wrong, see below) | pin 1 +12V, pin 2 PWR, pin 3 +5V |
+| J10 | — | pin 1 PWR, pin 2 CSTM |
+| J8 | CSTM IN: − + | pin 1 CSTM (+), pin 2 GND (−) |
+| J1 | 5V I2C Connector (bottom side) | pin 1 GND, pin 2 +5V, pin 3 SDA, pin 4 SCL (JST-SH) |
 
-### Advanced Usage
-[Provide advanced usage instructions, including any optional features or configurations.]
+Pin 1 of each servo terminal (PWM) is the one at the top, nearest the top
+edge of the board.
 
-## Documentation
-[Link to the detailed documentation if available. Provide instructions on how to access and navigate the documentation.]
+**The PWR SEL labels are reversed.** On J9 the silkscreen reads 12V, IN,
+5V from the bottom pin up, but the copper puts +12V on pin 1 (the top pin,
+square pad) and +5V on pin 3 (the bottom pin). A jumper on the pins marked
+"5V IN" puts +12V on every servo. Select the supply by pin number:
 
-## Contributing
-[Explain how others can contribute to the project. Include guidelines for submitting issues, pull requests, and any coding standards.]
+| Servo supply | Jumper |
+| --- | --- |
+| bus +12V | J9 pins 1–2 (top and middle) |
+| slice +5V | J9 pins 2–3 (middle and bottom) |
+| custom, from J8 | J10 pins 1–2 |
 
-### Code of Conduct
-[Link to the project's code of conduct if available.]
+Fit one jumper only. Check PWR against a servo terminal's GND with a meter
+before connecting a servo.
 
-## License
-[State the license under which the project is distributed. Include a link to the full license text.]
+J1 is a 4-pin JST-SH with the Qwiic pin order, but its supply pin is +5V
+and SDA/SCL swing to 5 V. Plug in only 5 V I2C devices.
 
-## Acknowledgements
-[Acknowledge any contributors, collaborators, funding sources, or organizations that supported the project.]
+## Nano pin map
 
-## Contact
-[Provide contact information for the project maintainer(s) or lead researcher(s). Include an email address or a link to a contact form.]
+| Pin | Net | Purpose |
+| --- | --- | --- |
+| D2 | E_STOP | E-stop input, LOW = stop (1 kΩ in series, 100 kΩ to GND) |
+| D3 | INT | bus INT |
+| D4 | SYNC | bus SYNC |
+| D5 | PWM2 | servo 2 (J4) |
+| D6 | PWM1 | servo 1 (J3) |
+| D7 | LED | status LED (WS2812B, D1) |
+| D9 | PWM3 | servo 3 (J5) |
+| D10 | PWM4 | servo 4 (J6) |
+| D11 | PWM5 | servo 5 (J7) |
+| A4, A5 | I2C_DAT, I2C_CLK | bus I2C, also J1 |
+
+The status LED is on D7 here, not D5 as on most slices.
+
+## Status
+
+- Built: not yet built. The silkscreen title gives the revision as
+  "rev.A [09-2024]".
+- Tested: none recorded.
+- Known issues: [#7](https://github.com/feastorg/Slice_SERV/issues/7)
+  (core v1 follow-ups: buck values, input parts, part numbers, the
+  actuator e-stop gate and the silk title),
+  [#2](https://github.com/feastorg/Slice_SERV/issues/2) (rev B dual-source
+  servo rail), and the reversed PWR SEL labels above, which no issue
+  tracks yet. Until #7's e-stop gate is fitted, a stop does not hold the
+  servo outputs off in hardware.
+
+## Use
+
+Firmware: `firmware/SERV.ino` in this repo, a sketch that attaches the five
+servos with the Arduino Servo library. It does not match this board yet: it
+puts servo 1 on D5 and servo 2 on D6, the reverse of the board, and it does
+not read the e-stop. Firmware for this board reads the e-stop (D2 on a Nano)
+with no internal pull-up, as
+[Slice firmware](https://github.com/feastorg/bread-infra/blob/main/spec/slice/firmware.md#e-stop-input)
+requires of a G3 board.
 
 ---
 
