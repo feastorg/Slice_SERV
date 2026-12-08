@@ -7488,6 +7488,17 @@
 				)
 			)
 		)
+		(property "MPN" "CC1206KRX7R9BB104"
+			(at 41.91 95.25 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "766a2e42-9241-46e8-ba83-c178ff8e0475")
 		)
@@ -7811,6 +7822,17 @@
 			)
 		)
 		(property "Description" ""
+			(at 41.91 105.41 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "MPN" "C3216X5R1C226M160AB"
 			(at 41.91 105.41 0)
 			(hide yes)
 			(show_name no)
@@ -9036,6 +9058,17 @@
 				)
 			)
 		)
+		(property "MPN" "DFE322520FD-4R7M=P2"
+			(at 41.91 100.33 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "b8a5560a-5f47-4c19-ac07-1420cf44228a")
 		)
@@ -9359,6 +9392,17 @@
 			)
 		)
 		(property "Description" ""
+			(at 69.85 105.41 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "MPN" "C3216X5R1C226M160AB"
 			(at 69.85 105.41 0)
 			(hide yes)
 			(show_name no)
@@ -10102,6 +10146,17 @@
 				)
 			)
 		)
+		(property "MPN" "C3216X5R1E226M160AB"
+			(at 22.86 68.58 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "0b70c10d-85ee-4794-95b4-885b63f14d17")
 		)
@@ -10554,6 +10609,17 @@
 				)
 			)
 		)
+		(property "MPN" "CC0805KRX7R9BB104"
+			(at 63.5 68.58 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "1"
 			(uuid "6c8625bb-23ab-4f6f-8ac9-d2e367e303fb")
 		)
@@ -10820,6 +10886,17 @@
 				)
 			)
 		)
+		(property "MPN" "RC0805FR-071KL"
+			(at 26.67 125.73 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "2"
 			(uuid "970dd879-b40a-408c-8c91-bcf1d6621032")
 		)
@@ -10891,6 +10968,17 @@
 			)
 		)
 		(property "Description" "Pulls the bus e-stop line down: an open line reads LOW (stop)"
+			(at 22.86 135.89 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "MPN" "RC0805FR-07100KL"
 			(at 22.86 135.89 0)
 			(hide yes)
 			(show_name no)

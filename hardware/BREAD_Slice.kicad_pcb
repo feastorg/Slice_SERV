@@ -4136,6 +4136,18 @@
 				)
 			)
 		)
+		(property "MPN" "RC0805FR-071KL"
+			(at 0 0 0)
+			(layer "F.Fab")
+			(hide yes)
+			(uuid "77e066e7-e2f6-49eb-9737-b4c00268b205")
+			(effects
+				(font
+					(size 1.27 1.27)
+					(thickness 0.15)
+				)
+			)
+		)
 		(path "/b7fcbb81-d6b0-4d06-8052-0099b2e476db")
 		(sheetname "Root")
 		(sheetfile "BREAD_Slice.kicad_sch")
@@ -7117,6 +7129,19 @@
 			)
 		)
 		(property ki_fp_filters "C_*")
+		(property "MPN" "C3216X5R1E226M160AB"
+			(at 0 0 180)
+			(layer "B.Fab")
+			(hide yes)
+			(uuid "77d1f522-8ec7-4640-947f-a35df6e7aaa9")
+			(effects
+				(font
+					(size 1.27 1.27)
+					(thickness 0.15)
+				)
+				(justify mirror)
+			)
+		)
 		(path "/e3782e5b-4fc4-4be7-aca2-72372ad458b1")
 		(sheetname "Root")
 		(sheetfile "BREAD_Slice.kicad_sch")
@@ -8055,6 +8080,19 @@
 				(justify mirror)
 			)
 		)
+		(property "MPN" "CC0805KRX7R9BB104"
+			(at 0 0 0)
+			(layer "B.Fab")
+			(hide yes)
+			(uuid "da00e953-e890-4ecc-811e-65493ff6ca37")
+			(effects
+				(font
+					(size 1.27 1.27)
+					(thickness 0.15)
+				)
+				(justify mirror)
+			)
+		)
 		(path "/364930e3-3a4f-46bc-a537-43534d83b2ce")
 		(sheetname "Root")
 		(sheetfile "BREAD_Slice.kicad_sch")
@@ -8202,6 +8240,19 @@
 			)
 		)
 		(property ki_fp_filters "C_*")
+		(property "MPN" "CC1206KRX7R9BB104"
+			(at 0 0 180)
+			(layer "B.Fab")
+			(hide yes)
+			(uuid "ebdd7cb0-a792-4864-9d17-0bbbf655bc68")
+			(effects
+				(font
+					(size 1.27 1.27)
+					(thickness 0.15)
+				)
+				(justify mirror)
+			)
+		)
 		(path "/2652242f-bdfd-4285-8d2a-ef528f3cd86e")
 		(sheetname "Root")
 		(sheetfile "BREAD_Slice.kicad_sch")
@@ -8409,6 +8460,19 @@
 			)
 		)
 		(property ki_fp_filters "C_*")
+		(property "MPN" "C3216X5R1C226M160AB"
+			(at 0 0 0)
+			(layer "B.Fab")
+			(hide yes)
+			(uuid "496e4518-2888-4e55-b3ed-4c78715b8e9c")
+			(effects
+				(font
+					(size 1.27 1.27)
+					(thickness 0.15)
+				)
+				(justify mirror)
+			)
+		)
 		(path "/32d4b980-678b-4a51-a970-9fff003bbb30")
 		(sheetname "Root")
 		(sheetfile "BREAD_Slice.kicad_sch")
@@ -8616,6 +8680,19 @@
 			)
 		)
 		(property ki_fp_filters "C_*")
+		(property "MPN" "C3216X5R1C226M160AB"
+			(at 0 0 0)
+			(layer "B.Fab")
+			(hide yes)
+			(uuid "ea91aa56-9f95-4c3b-8760-000c0268710d")
+			(effects
+				(font
+					(size 1.27 1.27)
+					(thickness 0.15)
+				)
+				(justify mirror)
+			)
+		)
 		(path "/bd6296d5-5edf-4cf1-99fb-e05739a3220a")
 		(sheetname "Root")
 		(sheetfile "BREAD_Slice.kicad_sch")
@@ -8823,6 +8900,19 @@
 			)
 		)
 		(property ki_fp_filters "Choke_* *Coil* Inductor_* L_*")
+		(property "MPN" "DFE322520FD-4R7M=P2"
+			(at 0 0 0)
+			(layer "B.Fab")
+			(hide yes)
+			(uuid "752f90a5-54ec-49ff-8175-7cd734d334a2")
+			(effects
+				(font
+					(size 1.27 1.27)
+					(thickness 0.15)
+				)
+				(justify mirror)
+			)
+		)
 		(path "/aa9de001-57be-438d-986c-720fcbdf25a1")
 		(sheetname "Root")
 		(sheetfile "BREAD_Slice.kicad_sch")
