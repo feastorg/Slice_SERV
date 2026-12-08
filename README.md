@@ -17,11 +17,11 @@ connector.
 
 | Ref | Label on the board | What it carries |
 | --- | --- | --- |
-| J3 | M1: GND PWR PWM | pin 1 PWM1, pin 2 servo supply (PWR), pin 3 GND |
-| J4 | M2: GND PWR PWM | as J3, PWM2 |
-| J5 | M3: GND PWR PWM | as J3, PWM3 |
-| J6 | M4: GND PWR PWM | as J3, PWM4 |
-| J7 | M5: GND PWR PWM | as J3, PWM5 |
+| J3 | M1: GND PWR PWM | pin 1 PWM1_G (PWM1 through the e-stop gate), pin 2 servo supply (PWR), pin 3 GND |
+| J4 | M2: GND PWR PWM | as J3, PWM2_G |
+| J5 | M3: GND PWR PWM | as J3, PWM3_G |
+| J6 | M4: GND PWR PWM | as J3, PWM4_G |
+| J7 | M5: GND PWR PWM | as J3, PWM5_G |
 | J9 | PWR SEL: 5V IN 12V | pin 1 +12V, pin 2 PWR, pin 3 +5V |
 | J10 | — | pin 1 PWR, pin 2 CSTM |
 | J8 | CSTM IN: − + | pin 1 CSTM (+), pin 2 GND (−) |
@@ -43,6 +43,13 @@ pad), PWR on pin 2 and +5V on pin 3 (the bottom pin).
 Fit one jumper only. Check PWR against a servo terminal's GND with a meter
 before connecting a servo.
 
+The e-stop gates the servo signals in hardware: U2 (74LVC1G17) buffers the
+bus E-stop, and U3-U5 (74LVC2G08) AND it with each PWM line. While the
+E-stop is low, open or unwired, every servo signal pin is held low and the
+servos get no pulses. R5-R9 (100k) hold the PWM inputs low while the Nano
+resets. For bench use without a backplane, close the BENCH jumper JP1
+(silked "OPEN IN LOAF"); open it again before the slice goes into a loaf.
+
 J1 is a 4-pin JST-SH with the Qwiic pin order, but its supply pin is +5V
 and SDA/SCL swing to 5 V. Plug in only 5 V I2C devices.
 
@@ -50,7 +57,7 @@ and SDA/SCL swing to 5 V. Plug in only 5 V I2C devices.
 
 | Pin | Net | Purpose |
 | --- | --- | --- |
-| D2 | E_STOP | E-stop input, LOW = stop (1 kΩ in series, 100 kΩ to GND) |
+| D2 | ESTOP_SNS | E-stop, LOW = stop: bus E_STOP through 1 kΩ (R1), 100 kΩ to GND (R2), buffered by U2, read through R4 (1 kΩ) |
 | D3 | INT | bus INT |
 | D4 | SYNC | bus SYNC |
 | D5 | PWM2 | servo 2 (J4) |
@@ -65,15 +72,14 @@ The status LED is on D7 here, not D5 as on most slices.
 
 ## Status
 
-- Built: not yet built. The silkscreen title gives the revision as
-  "rev.A [09-2024]".
+- Built: not yet built. The silkscreen title reads "G3 r1 12-2026".
 - Tested: none recorded.
 - Known issues: [#7](https://github.com/feastorg/Slice_SERV/issues/7)
   (core v1 follow-ups: buck values, input parts, part numbers, the
   actuator e-stop gate and the silk title),
   [#2](https://github.com/feastorg/Slice_SERV/issues/2) (rev B dual-source
-  servo rail). Until #7's e-stop gate is fitted, a stop does not hold the
-  servo outputs off in hardware.
+  servo rail). Build option B (12 V to the Nano's VIN) is not offered on
+  this revision.
 
 ## Use
 
