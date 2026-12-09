@@ -7,7 +7,7 @@ the bus +12V, the slice's +5V, or a custom supply wired to its own terminal.
 **Board:** S, 70 × 100 mm · **MCU:** Arduino Nano, socketed ·
 **Generation:** G3 · details in [`slice.yaml`](slice.yaml)
 
-**Site:** [schematic, board renders, fab outputs and case](https://feastorg.github.io/Slice_SERV/)
+**Site:** [schematic, board renders, fab outputs and case](https://feastorg.github.io/hardware/Slice_SERV/)
 
 ## Connections
 
