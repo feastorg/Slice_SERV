@@ -40,6 +40,10 @@ pad), PWR on pin 2 and +5V on pin 3 (the bottom pin).
 | slice +5V | J9 pins 2–3 (middle and bottom) |
 | custom, from J8 | J10 pins 1–2 |
 
+The copper carries up to 2 A to each servo, and in total 2.4 A through J9 or
+3 A through J10, at a rise of about 10 °C (IPC-2221, 1 oz). The slice's +5V
+comes from the 2 A buck that also runs the Nano.
+
 Fit one jumper only. Check PWR against a servo terminal's GND with a meter
 before connecting a servo.
 
