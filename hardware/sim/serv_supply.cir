@@ -7,10 +7,11 @@
 
 * The Slice's supplies and the bus e-stop line, changed by the cases
 V5 p5v 0 DC 5
-V12 v12s 0 DC 12
+V12 p12v 0 DC 12
 Vstop estop 0 DC 5
 
-* External supply: Vext behind the lead's 20 mohm and 1 uH (about 1 m of pair) and a contact, Rcon.
+* External supply: Vext behind the lead's 20 mohm and 1 uH (about 1 m of pair) and a contact, Rcon and Scon.
+* Vcon opens and closes the contact.
 * Iset = 1 makes it a supply that gives up above Ilim amperes.
 Vext eext 0 DC 0
 Bsrc esrc 0 V = V(eext) * (V(iset) > 0.5 ? 0.5 * (1 - tanh((I(Vsrc) - V(ilim)) / 0.1)) : 1)
@@ -20,11 +21,13 @@ Vilim ilim 0 DC 3
 Rlead es1 es2 20m
 Llead es2 es3 1u
 Rdamp es2 es3 10
-Rcon es3 ext_in 10m
+Rcon es3 es4 10m
+Scon es4 ext_in con 0 CONTACT
+.model CONTACT SW(Ron=1m Roff=100meg Vt=0.5 Vh=0.1)
+Vcon con 0 DC 1
 * F2, 0451010: cold resistance taken as 7 mohm (datasheet not on file)
 RF2 ext_f ext_in 7m
-D4a ext_f d4m DZ15
-D4b 0 d4m DZ15
+XD4 ext_f 0 TVS15CA
 
 * Ideal diode and switch
 MQ1 mid dg ext_f CSD18512
@@ -57,7 +60,15 @@ R16 estop_ok buck_en 10k
 MQ5 buck_en ext_ok 0 N2N7002
 
 * Servo buck, averaged, and its switch to the rail
-XU3 v12s buck_en fbs 0 vbk LMR33630_AVG
+RF1 p12v v12s 30m
+D3 0 v12s DZ15
+C10 v12s 0 220n
+C11 v12s 0 10u
+C12 v12s 0 10u
+XU3 v12s buck_en fbs 0 sws bsts vccs LMR33630_AVG
+C13 bsts sws 100n
+C14 vccs 0 1u
+L2 sws vbk 10u
 R6 0 fbs 24.3k
 R7 vbk fbs 100k
 C15 0 vbk 22u
@@ -70,12 +81,13 @@ MQ6 q3_g buck_en 0 N2N7002
 
 * Servo rail
 D6 0 srv DZ9
-C26 srv c26e 470u
-Resr c26e 0 56m
+XC26 srv 0 BULK
 C27 srv 0 10u
 C28 srv 0 10u
 R17 srv dis 100
-MQ7 dis stop 0 N2N7002
+MQ7 dis disg 0 N2N7002
+R25 disg srv 100k
+MQ8 disg estop_ok 0 N2N7002
 R18 rail_sns srv 10k
 R19 rail_sns 0 10k
 * Servos: V(iload) amperes while the rail is above about 3 V
