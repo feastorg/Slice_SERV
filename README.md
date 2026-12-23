@@ -2,9 +2,9 @@
 
 A five-channel hobby-servo slice. The Nano makes one pulse signal for each of
 five standard 3-wire servos, and the slice makes their supply: 5 or 6 V
-from the bus 12 V for small servos, or an external 4.8 to 8.4 V supply for large servos.
-It picks the source by itself, and the bus E-stop cuts servo power in
-hardware. [Servo supply](docs/servo-supply.md) has the thresholds, the
+from the bus 12 V for small servos, or an external 4.8 to 8.4 V supply for
+large ones. It picks the source by itself, and the bus E-stop cuts servo power
+in hardware. [Servo supply](docs/servo-supply.md) has the thresholds, the
 protection and the numbers behind the ratings.
 
 **Board:** S, 70 × 100 mm, 2 layers · **MCU:** Arduino Nano, socketed ·
@@ -30,8 +30,8 @@ harm. A plug put on one pin to the side is not protected against.
 
 | | |
 | --- | --- |
-| Bus supply | 12 V: for the servos 1.3 A at 6.1 V and 2 A, 2.0 A at 3 A |
-| Servo rail from the bus | 5.1 V, or 6.1 V with JP6 closed ("6V: CLOSE"); for all five together 2 A continuous, 3 A for a short time until its temperature is measured |
+| Bus supply | 12 V: for the servos 1.3 A at 6.1 V and 2 A |
+| Servo rail from the bus | 5.1 V, or 6.1 V with JP6 closed ("6V: CLOSE"); for all five together 2 A until measured on the bench (the regulator is a 3 A part) |
 | External supply | 4.8 to 8.4 V, 10 A peak, 7.5 A continuous for all five together |
 | Each servo | 3 A peak |
 
@@ -48,17 +48,18 @@ microseconds.
 
 While the bus E-stop is low, open or unplugged, or the slice has no 5 V, both
 servo supplies are off, the rail is discharged and the signal lines are
-released. Servos go limp: a
-load they hold up will drop. The rail falls below 3 V in about 8 ms with one
-servo holding, and in about 52 ms with none (simulated).
+released. Servos go limp: a load they hold up will drop. The rail falls below
+3 V in about 8 ms with one servo holding, and in about 52 ms with none
+(simulated).
 
 **Power returns by itself when the stop is released.** Firmware must hold its
 pulses until it is told to run again.
 
-For bench use without a backplane, close JP5 ("BENCH"), and connect 12 V or an
-external supply first. With USB alone, about 4 V reaches the +12V net through
-U1 and can start the servo buck from the USB port. Open JP5 before the slice
-goes into a Loaf.
+For bench use without a backplane, close JP5 ("BENCH"), and connect 12 V, or
+USB and an external supply. With an external supply alone, the servo rail can
+come on while the Nano is dead. With USB alone, about 4 V reaches the +12V net
+through U1 and can start the servo buck from the USB port. Open JP5 before the
+slice goes into a Loaf.
 
 ## Nano pin map
 
@@ -87,8 +88,8 @@ A6 and A7 are analog inputs only: read them with `analogRead`.
 - Tested: no bench records. The servo supply is checked in simulation, with
   simplified models: `python3 hardware/sim/check.py`.
 - Known limits:
-  - U3's temperature at 3 A is an estimate: up to 120 °C with 40 °C air inside
-    the case, against a limit of 125 °C. Hence 2 A continuous until measured.
+  - At 3 A, U3 can pass its 125 °C limit in still air: I estimate 111 to
+    127 °C with 40 °C air at the board. Hence 2 A until measured on the bench.
   - F2's breaking current at 8.4 V is not confirmed; the fuse maker's
     datasheet has not been read. Fuse a large battery at the battery too.
   - The headers' 3 A per pin is the usual catalogue value, not read from the

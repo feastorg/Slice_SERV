@@ -6,7 +6,12 @@
 .include "models/parts.lib"
 
 * The Slice's supplies and the bus e-stop line, changed by the cases
-V5 p5v 0 DC 5
+V5 p5s 0 DC 5
+R5src p5s p5v 1m
+* What the +5 V net draws below its supply: the Nano's power LED, taken as 1.8 V and 1 kohm
+Dled p5v led DNANO
+Rled led 0 1k
+.model DNANO D(Is=1e-18 N=2)
 V12 p12v 0 DC 12
 Vstop estop 0 DC 5
 
@@ -44,6 +49,8 @@ C23 dvdt 0 22n
 * E-stop buffer
 R1 estop estop_f 1k
 R2 estop_f 0 100k
+* JP5 (BENCH), open
+RJP5 estop_f p5v 1t
 XU2 estop_f 0 estop_ok p5v LVC1G17
 R4 estop_ok 0 100k
 MQ4 stop estop_ok 0 N2N7002
@@ -71,6 +78,9 @@ C14 vccs 0 1u
 L2 sws vbk 10u
 R6 0 fbs 24.3k
 R7 vbk fbs 100k
+* JP6 (6 V), open
+R8 fbs v6sel 100k
+RJP6 v6sel 0 1t
 C15 0 vbk 22u
 C16 0 vbk 22u
 C17 0 vbk 22u

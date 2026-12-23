@@ -17,15 +17,18 @@ C1 p x 470u
 R1 x n 56m
 .ends
 .model BAT54 D(Is=0.3u N=1.05 Rs=2 Cjo=10p)
-* 74LVC1G17 at 5 V (Diodes DS35124, -40 to 125 C): switches at 2.39-3.04 V up and 1.33-2.15 V down; 2.71 V and 1.74 V here.
+* 74LVC1G17 at 5 V (Diodes DS35124, -40 to 125 C): switches at 2.39-3.04 V up and 1.33-2.15 V down; 2.71 V and 1.77 V here.
+* The thresholds follow the supply between the datasheet's rows: 0.95 V and 0.53 V at 1.65 V, the lowest it works at.
 * Its output is high-impedance with no supply, as on the board.
 .subckt LVC1G17 a gnd y vcc
-.model sch SW(Ron=1k Roff=100meg Vt=2.225 Vh=0.485)
+.model sch SW(Ron=1k Roff=100meg Vt=0 Vh=1)
 .model sup SW(Ron=15 Roff=100meg Vt=1.5 Vh=0.1)
-S1 vcc x a gnd sch
+Vl vl gnd DC 1
+Bu u gnd V = (V(a, gnd) - 0.4485 * V(vcc, gnd)) / (0.0825 + 0.0785 * max(V(vcc, gnd), 0))
+S1 vl x u gnd sch
 Rx x gnd 100k
 Cx x gnd 20p
-By z gnd V = V(vcc, gnd) * 0.5 * (1 + tanh((V(x, gnd) - 2) / 0.1))
+By z gnd V = V(vcc, gnd) * 0.5 * (1 + tanh((V(x, gnd) - 0.5) / 0.05))
 S2 z y vcc gnd sup
 Ra a gnd 10meg
 .ends

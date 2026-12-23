@@ -8,7 +8,7 @@ schematic is `hardware/servo_supply.kicad_sch`; the SPICE check is
 
 | Source | Path | Rating |
 | --- | --- | --- |
-| Bus 12 V | F1 (3 A), D3, U3 (LMR33630), Q3 | 5.1 V, or 6.1 V with JP6 closed; 2 A continuous, 3 A for a short time |
+| Bus 12 V | F1 (3 A), D3, U3 (LMR33630), Q3 | 5.1 V, or 6.1 V with JP6 closed; 2 A until measured on the bench (U3 is a 3 A part) |
 | External supply on J7 | F2 (10 A), D4, Q1, Q2, both driven by U5 (LM74800) | 4.8 to 8.4 V; 10 A peak, 7.5 A continuous |
 
 The Nano has its own regulator (U1), so a stalled servo cannot reset it.
@@ -64,13 +64,19 @@ open, unplugged or no +5 V all mean stop:
 - Q8 lets go of Q7's gate, R25 pulls it up from the rail itself, and Q7 puts
   R17 (100 Ω) across the rail. This needs no +5 V, so it also works when the
   slice is unplugged with an external supply fitted. Q7 lets go again near
-  its threshold, so the rail ends at about 2 V;
+  its threshold, so the rail ends at about 2 V, up to 2.6 V;
 - U6 releases the five signal lines.
 
 | Rail falls from 8.4 V to 3 V | Time |
 | --- | --- |
 | nothing connected, with or without +5 V | 52 ms |
 | one servo holding, 0.3 A | 8 ms |
+
+JP5 (BENCH) overrides the stop for use without a backplane. It needs 12 V, or
+USB and an external supply. With an external supply alone, R13 and D5 leak the
++5 V net up to about 2 V; U2 already works at 1.65 V, so the servo rail comes
+on while the Nano is dead. With USB alone, about 4 V reaches +12 V through U1
+and can start the servo buck.
 
 Power returns by itself when the stop is released, at 2.5 V/ms. Firmware must
 hold its pulses until it is told to run again.
@@ -103,7 +109,7 @@ fifteen more vias stand right beside it. TI asks for twelve 0.25 mm vias under
 the pad. The calculation below has all 23 in it.
 
 I calculated the board's temperature from its own copper, two layers of 1 oz,
-in 0.5 mm cells. The result is 37 to 44 °C/W from the junction to the air
+in 0.5 mm cells. The result is 42 to 49 °C/W from the junction to the air
 around the board, for 10 and 6 W/m²K on each face (open air, and still air in
 a case). TI's 42.9 °C/W is for a 4-layer test board and does not apply.
 
@@ -112,12 +118,12 @@ included:
 
 | Load | U3 loses | Junction above the air at the board | At 40 °C air |
 | --- | --- | --- | --- |
-| 3 A | 1.45 W | 65 to 80 °C | 105 to 120 °C |
-| 2 A | 0.70 W | 31 to 38 °C | 71 to 78 °C |
+| 3 A | 1.45 W | 71 to 87 °C | 111 to 127 °C |
+| 2 A | 0.70 W | 34 to 41 °C | 74 to 81 °C |
 
-The limit is 125 °C. The air inside a closed case is warmer than the room, so
-3 A leaves no margin. The rating is therefore 2 A continuous and 3 A for a
-short time, until U3's temperature is measured.
+The limit is 125 °C, so 3 A can pass it in still air, and the air inside a
+closed case is warmer than the room. The rating is therefore 2 A until U3's
+temperature is measured on the bench.
 
 ## Plugging the external supply in while the buck runs
 
@@ -135,10 +141,11 @@ rated 10 A in 0.6 ms. Neither part is stressed. The spark is at the terminal.
 ## The simulation
 
 `python3 hardware/sim/check.py` (needs `kicad-cli` and `ngspice` on PATH)
-compares the bench with the schematic, then runs 14 cases: external start,
+compares the bench with the schematic, then runs 16 cases: external start,
 buck start, power-up with the external supply first, stop with and without
 load, loss of +5 V, three hot-plugs, overvoltage, a weak supply, a supply that
-drops to 0 V, an opened lead and a reversed supply.
+drops to 0 V, an opened lead, a reversed supply, the 6.1 V setting, and JP5
+closed with only an external supply.
 
 The LM74800 and the parts are simplified from their datasheets, since TI's
 LM74800 model is encrypted. The buck is an averaged model: soft start, 3.5 A
