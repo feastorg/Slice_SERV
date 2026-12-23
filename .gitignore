@@ -39,3 +39,4 @@ _gate_out/
 
 # Written by hardware/sim/check.py
 build/
+__pycache__/
