@@ -2,7 +2,7 @@
 schema_version: '2.2'
 id: slice-serv
 name: Servo Controller
-summary: Five-channel hobby servo controller with its own 3 A supply or an external 10 A one, cut by the e-stop.
+summary: Five-channel hobby servo controller on a 5 or 6 V supply from the bus or an external one, cut by the e-stop.
 category: actuation
 status: development
 hardware:

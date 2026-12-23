@@ -8,7 +8,7 @@ schematic is `hardware/servo_supply.kicad_sch`; the SPICE check is
 
 | Source | Path | Rating |
 | --- | --- | --- |
-| Bus 12 V | F1 (3 A), D3, U3 (LMR33630), Q3 | 5.1 V, or 6.1 V with JP6 closed; 3 A |
+| Bus 12 V | F1 (3 A), D3, U3 (LMR33630), Q3 | 5.1 V, or 6.1 V with JP6 closed; 2 A continuous, 3 A for a short time |
 | External supply on J7 | F2 (10 A), D4, Q1, Q2, both driven by U5 (LM74800) | 4.8 to 8.4 V; 10 A peak, 7.5 A continuous |
 
 The Nano has its own regulator (U1), so a stalled servo cannot reset it.
@@ -24,24 +24,31 @@ filters it for 7 ms.
 
 | | Typical | Over tolerance |
 | --- | --- | --- |
-| External supply counts as present | 4.0 V rising | 3.4 to 4.6 V |
-| It counts as absent | 2.8 V falling | 2.4 to 3.3 V |
-| Distance between the two | 1.2 V | at least 0.9 V |
+| External supply counts as present | 3.9 V rising | 3.3 to 4.6 V |
+| It counts as absent | 2.5 V falling | 1.8 to 3.3 V |
+| Distance between the two | 1.4 V | at least 0.75 V |
+
+The limits are the fitted part's (Diodes DS35124, −40 to 125 °C, 4.9 to 5.1 V
+on +5 V), with 1 % resistors. Typical means the middle of its range.
 
 Present means that Q5 holds the buck off and Q3 opens. Q1 blocks any current
 back into the external supply, and the buck only sources current, so a short
 time with both on is harmless. A supply that sags to 3.4 V under load stays
 selected, whatever the tolerances.
 
-When the external supply goes away, the buck takes over after about 10 ms.
-With 1 A of servos the rail falls to about 2.2 V in between: servos drop out
-for a moment, the Nano does not notice.
+When the external supply goes away, the buck takes over: after about 20 ms if
+the lead comes off, about 11 ms if the supply drops to 0 V. With 1 A of servos
+the rail falls to about 2 V in between: servos drop out for a moment, the Nano
+does not notice.
 
 ## Protection
 
 - **Overvoltage:** U5 opens Q2 above 9.8 V (9.4 to 10.3 V) and closes it again
-  below 9.0 V (8.6 to 9.4 V). A 12 V supply on J7 never reaches the servos.
-  The buck stays off meanwhile: A7 high with A6 near 0 V shows this state.
+  below 9.0 V (8.6 to 9.4 V). A 12 V supply that is there from the start
+  does not reach the rail. Plugged in while the buck runs, it does for a
+  moment, because Q2 is on already: up to 11 V on short, thick leads, above
+  9.3 V for 7 µs (simulated). The buck stays off as long as the supply is
+  there: A7 high with A6 near 0 V shows this state.
 - **Reversed supply:** Q1 and U5 block it. About 1.4 mA flows.
 - **Clamp:** D6 starts to conduct at 10.0 to 11.1 V, for servos that push
   current back into the rail. If the buck fails with 12 V on its output, D6
@@ -54,12 +61,15 @@ The bus E-stop goes through R1, R2 (pull-down) and U2 to `ESTOP_OK`. Low,
 open, unplugged or no +5 V all mean stop:
 
 - U5 opens Q2 within 3 to 6 µs (TI) and the buck stops;
-- Q7 puts R17 (100 Ω) across the rail;
+- Q8 lets go of Q7's gate, R25 pulls it up from the rail itself, and Q7 puts
+  R17 (100 Ω) across the rail. This needs no +5 V, so it also works when the
+  slice is unplugged with an external supply fitted. Q7 lets go again near
+  its threshold, so the rail ends at about 2 V;
 - U6 releases the five signal lines.
 
 | Rail falls from 8.4 V to 3 V | Time |
 | --- | --- |
-| nothing connected | 52 ms |
+| nothing connected, with or without +5 V | 52 ms |
 | one servo holding, 0.3 A | 8 ms |
 
 Power returns by itself when the stop is released, at 2.5 V/ms. Firmware must
@@ -77,19 +87,37 @@ IPC-2221, outer layer, 1 oz: 10 A needs 7.2 mm for a 10 °C rise and 4.7 mm for
 | --- | --- | --- |
 | Terminal to F2 | 5.4 mm | 16 °C |
 | F2 to Q1 | 5.1 mm | 18 °C |
-| Q1 to Q2 | 7.6 mm | 9 °C |
+| Q1 to Q2, at the narrowest | 6.95 mm | 11 °C |
 | Q2 to the headers | 6.9 mm | 11 °C |
 | Header rail | 10 to 12 mm | 5 °C |
 | GND return, both sides | 8 to 14 mm | 5 °C |
 
-At Q1's pins the path narrows to about 4.2 mm for 1.5 mm. Q1 and Q2 lose at
+At Q1's source pins the path narrows to 4.25 mm for about 2.5 mm, and Q2's
+source pins have a similar spot. Q1 and Q2 lose at
 most 0.37 W each at 10 A, about 18 °C, with no heatsink.
 
 ## Heat in the buck
 
-At 3 A out U3 loses about 1.2 W, 1.4 W with worst-case resistances. That is 50
-to 79 °C above ambient, for 43 to 55 °C/W. At 40 °C ambient the worst case
-is close to its 125 °C limit. Measure it before relying on 3 A for long.
+U3's exposed pad has eight 0.3 mm vias to the ground copper on the bottom, and
+fifteen more vias stand right beside it. TI asks for twelve 0.25 mm vias under
+the pad. The calculation below has all 23 in it.
+
+I calculated the board's temperature from its own copper, two layers of 1 oz,
+in 0.5 mm cells. The result is 37 to 44 °C/W from the junction to the air
+around the board, for 10 and 6 W/m²K on each face (open air, and still air in
+a case). TI's 42.9 °C/W is for a 4-layer test board and does not apply.
+
+With U3's highest resistances at 6.1 V out, and the losses of Q3, L2, F1 and U1
+included:
+
+| Load | U3 loses | Junction above the air at the board | At 40 °C air |
+| --- | --- | --- | --- |
+| 3 A | 1.45 W | 65 to 80 °C | 105 to 120 °C |
+| 2 A | 0.70 W | 31 to 38 °C | 71 to 78 °C |
+
+The limit is 125 °C. The air inside a closed case is warmer than the room, so
+3 A leaves no margin. The rating is therefore 2 A continuous and 3 A for a
+short time, until U3's temperature is measured.
 
 ## Plugging the external supply in while the buck runs
 
@@ -107,9 +135,10 @@ rated 10 A in 0.6 ms. Neither part is stressed. The spark is at the terminal.
 ## The simulation
 
 `python3 hardware/sim/check.py` (needs `kicad-cli` and `ngspice` on PATH)
-compares the bench with the schematic, then runs ten cases: external start,
-buck start, stop, stop with load, two hot-plugs, overvoltage, a weak supply,
-unplugging, reversed supply.
+compares the bench with the schematic, then runs 14 cases: external start,
+buck start, power-up with the external supply first, stop with and without
+load, loss of +5 V, three hot-plugs, overvoltage, a weak supply, a supply that
+drops to 0 V, an opened lead and a reversed supply.
 
 The LM74800 and the parts are simplified from their datasheets, since TI's
 LM74800 model is encrypted. The buck is an averaged model: soft start, 3.5 A
