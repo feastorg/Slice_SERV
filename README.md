@@ -1,97 +1,117 @@
 # Servo Controller (SERV)
 
-A five-channel hobby-servo slice. The Nano generates a PWM signal for each
-of five 3-wire servo outputs, and a jumper header selects the servo supply:
-the bus +12V, the slice's +5V, or a custom supply wired to its own terminal.
+A five-channel hobby-servo slice. The Nano makes one pulse signal for each of
+five standard 3-wire servos, and the slice makes their supply: 5 or 6 V
+from the bus 12 V for small servos, or an external 4.8 to 8.4 V supply for
+large ones. It picks the source by itself, and the bus E-stop cuts servo power
+in hardware. [Servo supply](docs/servo-supply.md) has the thresholds, the
+protection and the numbers behind the ratings.
 
-**Board:** S, 70 × 100 mm · **MCU:** Arduino Nano, socketed ·
+**Board:** S, 70 × 100 mm, 2 layers · **MCU:** Arduino Nano, socketed ·
 **Generation:** G3 · details in [`slice.yaml`](slice.yaml)
 
 **Site:** [schematic, board renders, fab outputs and case](https://feastorg.github.io/hardware/Slice_SERV/)
 
 ## Connections
 
-The servo terminals and the supply header sit on the right-hand (front)
-edge, top to bottom. On this board the bus socket is J2, so J1 is the I2C
-connector.
+Everything leaves on the front edge. The board carries the same labels.
 
 | Ref | Label on the board | What it carries |
 | --- | --- | --- |
-| J3 | M1: GND PWR PWM | pin 1 PWM1_G (PWM1 through the e-stop gate), pin 2 servo supply (PWR), pin 3 GND |
-| J4 | M2: GND PWR PWM | as J3, PWM2_G |
-| J5 | M3: GND PWR PWM | as J3, PWM3_G |
-| J6 | M4: GND PWR PWM | as J3, PWM4_G |
-| J7 | M5: GND PWR PWM | as J3, PWM5_G |
-| J9 | PWR SEL: 5V IN 12V | pin 1 +12V, pin 2 PWR, pin 3 +5V |
-| J10 | — | pin 1 PWR, pin 2 CSTM |
-| J8 | CSTM IN: − + | pin 1 CSTM (+), pin 2 GND (−) |
-| J1 | 5V I2C Connector (bottom side) | pin 1 GND, pin 2 +5V, pin 3 SDA, pin 4 SCL (JST-SH) |
+| J2 | 1 | servo 1, nearest the Nano's USB end |
+| J3, J4, J5, J6 | 2, 3, 4, 5 | servos 2 to 5 |
+| J7 | EXT IN, 4.8-8.4V, 10A MAX | external servo supply: + is the terminal nearest the corner, − the one nearest the servo headers |
 
-Pin 1 of each servo terminal (PWM) is the one at the top, nearest the top
-edge of the board.
+The servo headers take the common hobby plug: SIG, +, GND, with GND at the
+board edge. The supply is the middle pin, so a plug put on backwards does no
+harm. A plug put on one pin to the side is not protected against.
 
-J9 selects the servo supply. Its silkscreen reads 5V, IN, 12V from the
-bottom pin up, matching the copper: +12V on pin 1 (the top pin, square
-pad), PWR on pin 2 and +5V on pin 3 (the bottom pin).
+## Ratings
 
-| Servo supply | Jumper |
+| | |
 | --- | --- |
-| bus +12V | J9 pins 1–2 (top and middle) |
-| slice +5V | J9 pins 2–3 (middle and bottom) |
-| custom, from J8 | J10 pins 1–2 |
+| Bus supply | 12 V: for the servos 1.3 A at 6.1 V and 2 A |
+| Servo rail from the bus | 5.1 V, or 6.1 V with JP6 closed ("6V: CLOSE"); for all five together 2 A until measured on the bench (the regulator is a 3 A part) |
+| External supply | 4.8 to 8.4 V, 10 A peak, 7.5 A continuous for all five together |
+| Each servo | 3 A peak |
 
-The copper carries up to 2 A to each servo, and in total 2.4 A through J9 or
-3 A through J10, at a rise of about 10 °C (IPC-2221, 1 oz). The slice's +5V
-comes from the 2 A buck that also runs the Nano.
+Leave JP6 open for servos that are not rated for 6 V. Do not connect a
+2-cell lithium battery (8.4 V) to servos that are not rated for it: the rail
+follows the external supply.
 
-Fit one jumper only. Check PWR against a servo terminal's GND with a meter
-before connecting a servo.
+An external supply switches the bus supply off by itself. A reversed one is
+blocked. One above about 9.8 V is cut off, but do not count on that: if 12 V
+is plugged in while the slice runs, the servos see up to 11 V for a few
+microseconds.
 
-The e-stop gates the servo signals in hardware: U2 (74LVC1G17) buffers the
-bus E-stop, and U3-U5 (74LVC2G08) AND it with each PWM line. While the
-E-stop is low, open or unwired, every servo signal pin is held low and the
-servos get no pulses. R5-R9 (100k) hold the PWM inputs low while the Nano
-resets. For bench use without a backplane, close the BENCH jumper JP1
-(silked "OPEN IN LOAF"); open it again before the slice goes into a loaf.
+## E-stop
 
-J1 is a 4-pin JST-SH with the Qwiic pin order, but its supply pin is +5V
-and SDA/SCL swing to 5 V. Plug in only 5 V I2C devices.
+While the bus E-stop is low, open or unplugged, or the slice has no 5 V, both
+servo supplies are off, the rail is discharged and the signal lines are
+released. Servos go limp: a load they hold up will drop. The rail falls below
+3 V in about 8 ms with one servo holding, and in about 52 ms with none
+(simulated).
+
+**Power returns by itself when the stop is released.** Firmware must hold its
+pulses until it is told to run again.
+
+For bench use without a backplane, close JP5 ("BENCH"), and connect 12 V, or
+USB and an external supply. With an external supply alone, the servo rail can
+come on while the Nano is dead. With USB alone, about 4 V reaches the +12V net
+through U1 and can start the servo buck from the USB port. Open JP5 before the
+slice goes into a Loaf.
 
 ## Nano pin map
 
 | Pin | Net | Purpose |
 | --- | --- | --- |
-| D2 | ESTOP_SNS | E-stop, LOW = stop: bus E_STOP through 1 kΩ (R1), 100 kΩ to GND (R2), buffered by U2, read through R4 (1 kΩ) |
-| D3 | INT | bus INT |
-| D4 | SYNC | bus SYNC |
-| D5 | PWM2 | servo 2 (J4) |
-| D6 | PWM1 | servo 1 (J3) |
-| D7 | LED | status LED (WS2812B, D1) |
-| D9 | PWM3 | servo 3 (J5) |
-| D10 | PWM4 | servo 4 (J6) |
-| D11 | PWM5 | servo 5 (J7) |
-| A4, A5 | I2C_DAT, I2C_CLK | bus I2C, also J1 |
+| D2 | ESTOP_SNS | E-stop, LOW = stop, from the buffer U2 through R3 (1 kΩ) |
+| D3 | INT | bus INT, through JP3 |
+| D4 | SYNC | bus SYNC, through JP4 |
+| D5 | LED | status LED (WS2812B, D1) |
+| D6 to D10 | PWM1 to PWM5 | servos 1 to 5, through U6 and 1 kΩ |
+| A4, A5 | I2C_DAT, I2C_CLK | bus I2C, through JP2 and JP1 |
+| A6 | RAIL_SNS | servo rail, halved (R18, R19) |
+| A7 | EXT_SNS | about 5 V while an external supply is present, otherwise 0 V |
 
-The status LED is on D7 here, not D5 as on most slices.
+A6 and A7 are analog inputs only: read them with `analogRead`.
 
 ## Status
 
-- Built: not yet built. The silkscreen title reads "G3 r1 12-2026".
-- Tested: none recorded.
-- Known issues: [#7](https://github.com/feastorg/Slice_SERV/issues/7)
-  (core v1 follow-ups: buck values, input parts, part numbers, the
-  actuator e-stop gate and the silk title),
-  [#2](https://github.com/feastorg/Slice_SERV/issues/2) (rev B dual-source
-  servo rail). Build option B (12 V to the Nano's VIN) is not offered on
-  this revision.
+- Built: not yet built. The silkscreen title reads "BREAD Slice / Servo /
+  Controller / SLC_SERV / G3 r1 12-2026".
+- Assembly: solder by hand the Nano (A1), C26, D1, J1 and J2-J7. The other
+  77 parts have JLC numbers. Seven sit on the bottom side: the logic
+  regulator's six and C7, the LED's capacitor.
+- Assembly: snap the JLC panel's rails off and sand the edge before soldering
+  the hand parts; a break-off tab sits partly in front of D1.
+- Tested: no bench records. The servo supply is checked in simulation, with
+  simplified models: `python3 hardware/sim/check.py`.
+- Known limits:
+  - At 3 A, U3 can pass its 125 °C limit in still air: I estimate 111 to
+    127 °C with 40 °C air at the board. Hence 2 A until measured on the bench.
+  - F2's breaking current at 8.4 V is not confirmed; the fuse maker's
+    datasheet has not been read. Fuse a large battery at the battery too.
+  - The headers' 3 A per pin is the usual catalogue value, not read from the
+    maker's datasheet.
+  - The E-stop is one channel: a shorted Q2 would leave an external supply on.
+  - Not measured: a servo plug on its header against the case lid (21.6 mm
+    of room; about 17 mm expected).
+  - Build option B (12 V to the Nano's VIN) is not offered.
+
+## Parts with no direct replacement
+
+U5 (LM74800) comes from one maker and nothing else fits its pads. It does four
+jobs here: ideal diode, high-side switch, soft start and overvoltage cut-off.
+U3 (LMR33630), Q3 (DMP6023LE) and L2 (XAL6060-103) also come from one maker
+each; Bourns SRP6060FA-100M fits L2's pads.
 
 ## Use
 
-Firmware: `firmware/SERV.ino` in this repo, a sketch that attaches the five
-servos with the Arduino Servo library. It does not match this board yet: it
-puts servo 1 on D5 and servo 2 on D6, the reverse of the board, and it does
-not read the e-stop. Firmware for this board reads the e-stop (D2 on a Nano)
-with no internal pull-up, as
+Firmware: `firmware/SERV.ino` in this repo is for the first board revision and
+does not match this one: it uses D5, D6, D9, D10 and D11, and it does not read
+the e-stop. Firmware for this board reads the e-stop (D2) with no internal
+pull-up, as
 [Slice firmware](https://github.com/feastorg/bread-infra/blob/main/spec/slice/firmware.md#e-stop-input)
 requires of a G3 board.
 

@@ -1,0 +1,531 @@
+# Expected behaviour of the SERV servo supply, from docs/servo-supply.md and the datasheets.
+# The models are typical and simplified (heads of the files in models/): the limits below say what
+# the design must do, not how accurate the parts are. NOT checked: the buck's switching, ripple and
+# loop, the LM74800's fast-path delays, heat, and anything that needs the real servos.
+
+mirrors = ["C20", "C21", "C22", "R10", "R11", "R12", "C23", "R1", "R2", "R4", "R5", "R13", "R14", "C24", "R16",
+           "R6", "R7", "R8", "C15", "C16", "C17", "C18", "R9", "C27", "C28", "R17", "R18", "R19", "R25",
+           "C10", "C11", "C12", "C13", "C14", "L2"]
+
+# Pins in the order of the X or M line's nodes.
+[ic.U5]
+value = "LM74800QDRRRQ1"
+pins = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"]
+
+[ic.U2]
+value = "74LVC1G17"
+pins = ["2", "3", "4", "5"]
+
+[ic.U4]
+value = "74LVC1G17"
+pins = ["2", "3", "4", "5"]
+
+[ic.U3]
+value = "LMR33630ADDAR"
+pins = ["2", "3", "5", "1", "8", "7", "6"]
+
+[ic.Q1]
+value = "CSD18512Q5B"
+line = "MQ1"
+pins = ["5", "4", "1"]
+
+[ic.Q2]
+value = "CSD18512Q5B"
+line = "MQ2"
+pins = ["5", "4", "1"]
+
+[ic.Q3]
+value = "DMP6023LE"
+line = "MQ3"
+pins = ["2", "1", "3"]
+
+[ic.Q4]
+value = "2N7002"
+line = "MQ4"
+pins = ["3", "1", "2"]
+
+[ic.Q5]
+value = "2N7002"
+line = "MQ5"
+pins = ["3", "1", "2"]
+
+[ic.Q6]
+value = "2N7002"
+line = "MQ6"
+pins = ["3", "1", "2"]
+
+[ic.Q7]
+value = "2N7002"
+line = "MQ7"
+pins = ["3", "1", "2"]
+
+[ic.JP5]
+value = "BENCH"
+line = "RJP5"
+pins = ["1", "2"]
+
+[ic.JP6]
+value = "6V"
+line = "RJP6"
+pins = ["1", "2"]
+
+[ic.Q8]
+value = "2N7002"
+line = "MQ8"
+pins = ["3", "1", "2"]
+
+# Fuses, and the parts with a polarity: a model's pins are anode, cathode; the board's are 1 cathode, 2 anode
+[ic.F1]
+value = "3A 32V"
+line = "RF1"
+pins = ["1", "2"]
+
+[ic.F2]
+value = "10A 125V"
+line = "RF2"
+pins = ["1", "2"]
+
+[ic.D3]
+value = "SMBJ15A"
+line = "D3"
+pins = ["2", "1"]
+
+[ic.D4]
+value = "SMBJ15CA"
+pins = ["1", "2"]
+
+[ic.D5]
+value = "BAT54S"
+line = "D5a"
+pins = ["1", "3"]
+
+[ic.D5b]
+ref = "D5"
+value = "BAT54S"
+line = "D5b"
+pins = ["3", "2"]
+
+[ic.D6]
+value = "SMCJ9.0A"
+line = "D6"
+pins = ["2", "1"]
+
+[ic.C26]
+value = "470u 16V"
+pins = ["1", "2"]
+
+# ---- External 8.4 V present, stop released at 10 ms, 10 A at 25 ms
+[[case]]
+name = "ext"
+analysis = ".tran 5u 30m"
+alter = ["alter @Vext[pulse] = [ 0 8.4 0 10u 10u 1 2 ]", "alter @Vstop[pulse] = [ 0 5 10m 1u 1u 1 2 ]", "alter @Viload[pulse] = [ 0 10 25m 10u 10u 1 2 ]"]
+
+[[measure]]
+case = "ext"
+name = "rail_off"
+meas = "max v(srv) from=1m to=9.9m"
+max = 0.05  # the supply is in, the stop is on
+
+[[measure]]
+case = "ext"
+name = "buck_off"
+meas = "max v(buck_en) from=10m to=30m"
+max = 0.3  # LMR33630 starts at 1.231 V
+
+[[measure]]
+case = "ext"
+name = "rail"
+meas = "find v(srv) at=24m"
+expect = 8.4
+rtol = 0.005
+
+[[measure]]
+case = "ext"
+name = "rail_10a"
+meas = "find v(srv) at=29m"
+min = 7.8  # 8.4 V less the lead, F2 and both FETs at 10 A
+
+[[measure]]
+case = "ext"
+name = "inrush"
+meas = "max i(vsrc) from=10m to=20m"
+expect = 1.25
+rtol = 0.15  # 490 uF x 55 uA / 22 nF
+
+[[measure]]
+case = "ext"
+name = "ramp"
+meas = "trig v(srv) val=1 rise=1 targ v(srv) val=8 rise=1"
+expect = 2.8e-3
+rtol = 0.1  # 7 V at 2.5 V/ms
+
+# ---- No external supply: the buck starts into the rail, 3 A at 25 ms
+[[case]]
+name = "buck"
+analysis = ".tran 5u 40m"
+alter = ["alter @Vstop[pulse] = [ 0 5 5m 1u 1u 1 2 ]", "alter @Viload[pulse] = [ 0 3 25m 10u 10u 1 2 ]"]
+
+[[measure]]
+case = "buck"
+name = "rail_max"
+meas = "max v(srv) from=5m to=25m"
+max = 5.5  # start into 470 uF
+
+[[measure]]
+case = "buck"
+name = "rail_3a"
+meas = "find v(srv) at=39m"
+expect = 5.03
+rtol = 0.02  # 5.115 V less Q3 at 3 A
+
+[[measure]]
+case = "buck"
+name = "t_start"
+meas = "when v(srv)=4.5 rise=1"
+max = 10e-3  # stop released at 5 ms, 4 ms soft start
+
+[[measure]]
+case = "buck"
+name = "backfeed"
+meas = "max v(ext_f) from=5m to=40m"
+max = 0.1  # nothing reaches the open terminal
+
+# ---- Stop at 30 ms with nothing on the rail
+[[case]]
+name = "stop"
+analysis = ".tran 5u 140m"
+alter = ["alter @Vext[pulse] = [ 0 8.4 0 10u 10u 1 2 ]", "alter @Vstop[pulse] = [ 0 5 5m 1u 1u 25m 1 ]"]
+vectors = ["let hgs = v(hg) - v(srv)"]
+
+[[measure]]
+case = "stop"
+name = "t_q2"
+meas = "when hgs=1.6 fall=1"
+max = 30.05e-3  # Q2 below its threshold, stop at 30.0 ms
+
+[[measure]]
+case = "stop"
+name = "t_4v"
+meas = "when v(srv)=4 fall=1"
+max = 72e-3
+
+[[measure]]
+case = "stop"
+name = "t_3v"
+meas = "when v(srv)=3 fall=1"
+max = 90e-3  # 52 ms after the stop
+
+[[measure]]
+case = "stop"
+name = "rail_end"
+meas = "find v(srv) at=139m"
+max = 2.6  # Q7 is driven from the rail itself, so it lets go near its threshold
+
+# ---- Stop at 30 ms with one servo holding
+[[case]]
+name = "stop_hold"
+analysis = ".tran 5u 60m"
+alter = ["alter @Vext[pulse] = [ 0 8.4 0 10u 10u 1 2 ]", "alter @Vstop[pulse] = [ 0 5 5m 1u 1u 25m 1 ]", "alter @Viload[pulse] = [ 0 0.3 20m 10u 10u 1 2 ]"]
+
+[[measure]]
+case = "stop_hold"
+name = "t_3v"
+meas = "when v(srv)=3 fall=1"
+max = 42e-3  # one servo holding at 0.3 A, stop at 30.0 ms
+
+# ---- A charged battery screwed on while the buck runs
+[[case]]
+name = "hotplug"
+analysis = ".tran 1u 24m"
+alter = ["alter @Vext[pulse] = [ 0 8.4 20m 1u 1u 1 2 ]", "alter @Vstop[pulse] = [ 0 5 1m 1u 1u 1 2 ]"]
+vectors = ["let i2 = i(vsrc) * i(vsrc)", "let pq1 = i(vsrc) * (v(ext_f) - v(mid))"]
+
+[[measure]]
+case = "hotplug"
+name = "i_peak"
+meas = "max i(vsrc) from=19m to=24m"
+max = 60  # battery on 1 m of lead, buck running at 5.1 V
+
+[[measure]]
+case = "hotplug"
+name = "i2t"
+meas = "integ i2 from=20m to=21m"
+max = 0.2  # A2s; 10 A for 2 ms is 0.2
+
+[[measure]]
+case = "hotplug"
+name = "e_q1"
+meas = "integ pq1 from=20m to=21m"
+max = 5e-3  # joules in Q1
+
+[[measure]]
+case = "hotplug"
+name = "rail_max"
+meas = "max v(srv) from=20m to=24m"
+max = 9.0  # no overshoot above the supply that matters
+
+# ---- The same with a battery on short, thick leads
+[[case]]
+name = "hotplug_hard"
+analysis = ".tran 1u 24m"
+alter = ["alter Rlead = 4m", "alter Rcon = 2m", "alter Llead = 0.2u", "alter @Vext[pulse] = [ 0 8.4 20m 1u 1u 1 2 ]", "alter @Vstop[pulse] = [ 0 5 1m 1u 1u 1 2 ]"]
+vectors = ["let i2 = i(vsrc) * i(vsrc)", "let pq1 = i(vsrc) * (v(ext_f) - v(mid))"]
+
+[[measure]]
+case = "hotplug_hard"
+name = "i_peak"
+meas = "max i(vsrc) from=19m to=24m"
+max = 100
+
+[[measure]]
+case = "hotplug_hard"
+name = "i2t"
+meas = "integ i2 from=20m to=21m"
+max = 0.2  # A2s; 10 A for 2 ms is 0.2
+
+[[measure]]
+case = "hotplug_hard"
+name = "e_q1"
+meas = "integ pq1 from=20m to=21m"
+max = 5e-3  # joules in Q1
+
+[[measure]]
+case = "hotplug_hard"
+name = "rail_max"
+meas = "max v(srv) from=20m to=24m"
+max = 9.0  # no overshoot above the supply that matters
+
+# ---- The external supply runs up to 15 V and back, with 0.2 A of idle servos
+[[case]]
+name = "overvolt"
+analysis = ".tran 5u 60m"
+alter = ["alter @Viload[pulse] = [ 0 0.2 15m 10u 10u 1 2 ]", "alter @Vext[pwl] = [ 0 0 0.01m 8.4 20m 8.4 40m 15 45m 15 55m 8 60m 8 ]", "alter @Vstop[pulse] = [ 0 5 5m 1u 1u 1 2 ]"]
+
+[[measure]]
+case = "overvolt"
+name = "rail_max"
+meas = "max v(srv) from=20m to=50m"
+max = 10.5  # cut-off 9.37 to 10.29 V
+
+[[measure]]
+case = "overvolt"
+name = "rail_after"
+meas = "find v(srv) at=59m"
+expect = 8.0
+rtol = 0.02  # comes back by itself below 9.0 V
+
+[[measure]]
+case = "overvolt"
+name = "buck_off"
+meas = "max v(buck_en) from=10m to=60m"
+max = 0.3
+
+# ---- A 6 V, 3 A supply with 5 A of servos on it
+[[case]]
+name = "collapse"
+analysis = ".tran 5u 120m"
+alter = ["alter @Vext[pulse] = [ 0 6 0 10u 10u 1 2 ]", "alter @Viset[dc] = 1", "alter @Vstop[pulse] = [ 0 5 5m 1u 1u 1 2 ]", "alter @Viload[pulse] = [ 0 5 40m 10u 10u 1 2 ]"]
+
+[[measure]]
+case = "collapse"
+name = "i_rev"
+meas = "min i(vsrc) from=40m to=120m"
+min = -1.0  # nothing flows back into the supply but its lead ringing
+
+[[measure]]
+case = "collapse"
+name = "i_max"
+meas = "max i(vsrc) from=40m to=120m"
+max = 30
+
+[[measure]]
+case = "collapse"
+name = "rail_min"
+meas = "min v(srv) from=45m to=120m"
+min = 2.5  # servos may brown out, the Nano does not see it
+
+[[measure]]
+case = "collapse"
+name = "rail_max"
+meas = "max v(srv) from=40m to=120m"
+max = 6.5
+
+# ---- The external supply connected backwards
+[[case]]
+name = "reverse"
+analysis = ".tran 5u 20m"
+alter = ["alter @Vext[pulse] = [ 0 -8.4 0 10u 10u 1 2 ]", "alter @Vstop[pulse] = [ 0 5 5m 1u 1u 1 2 ]"]
+
+[[measure]]
+case = "reverse"
+name = "i_rev"
+meas = "min i(vsrc) from=1m to=20m"
+min = -5e-3  # R13 and U5 only
+
+[[measure]]
+case = "reverse"
+name = "rail"
+meas = "find v(srv) at=19m"
+expect = 5.2
+rtol = 0.03  # the buck runs as if nothing were connected
+
+# ---- The external supply drops to 0 V, as when it is unplugged or shorted, with 1 A of servos: the buck takes over
+[[case]]
+name = "unplug"
+analysis = ".tran 5u 80m"
+alter = ["alter @Vext[pulse] = [ 0 8.4 0 10u 10u 40m 1 ]", "alter @Vstop[pulse] = [ 0 5 5m 1u 1u 1 2 ]", "alter @Viload[pulse] = [ 0 1 20m 10u 10u 1 2 ]"]
+
+[[measure]]
+case = "unplug"
+name = "i_rev"
+meas = "min i(vsrc) from=39m to=80m"
+min = -5  # Q1 opens within a microsecond of the current reversing
+
+[[measure]]
+case = "unplug"
+name = "q_rev"
+meas = "integ i(vsrc) from=40.0m to=41m"
+min = -1e-3  # coulombs out of the rail's 4.4 mC
+
+[[measure]]
+case = "unplug"
+name = "rail_min"
+meas = "min v(srv) from=40m to=80m"
+min = 2.0
+
+[[measure]]
+case = "unplug"
+name = "t_back"
+meas = "trig at=40m targ v(srv) val=4.8 rise=last"
+max = 20e-3
+
+[[measure]]
+case = "unplug"
+name = "rail_end"
+meas = "find v(srv) at=79m"
+expect = 5.1
+rtol = 0.03
+
+# ---- The bus is pulled with an external supply fitted: +5 V goes, nothing on the rail
+[[case]]
+name = "no5v"
+analysis = ".tran 5u 250m"
+alter = ["alter @Vext[pulse] = [ 0 8.4 0 10u 10u 1 2 ]", "alter @V5[pwl] = [ 0 5 30m 5 31m 0 ]", "alter @Vstop[pulse] = [ 0 5 5m 1u 1u 1 2 ]"]
+
+[[measure]]
+case = "no5v"
+name = "t_3v"
+meas = "when v(srv)=3 fall=1"
+max = 92e-3  # counted from 0; +5 V is gone at 31 ms
+
+[[measure]]
+case = "no5v"
+name = "rail_end"
+meas = "find v(srv) at=240m"
+max = 2.6  # Q7 is driven from the rail itself, so it lets go near its threshold
+
+# ---- The external supply is there first, then +5 V comes up with the stop released
+[[case]]
+name = "powerup"
+analysis = ".tran 5u 40m"
+alter = ["alter @Vext[pulse] = [ 0 8.4 0 10u 10u 1 2 ]", "alter @V5[pwl] = [ 0 0 10m 0 11m 5 ]"]
+
+[[measure]]
+case = "powerup"
+name = "rail_before"
+meas = "max v(srv) from=0 to=9.9m"
+max = 0.05  # no +5 V, no servo power
+
+[[measure]]
+case = "powerup"
+name = "rail"
+meas = "find v(srv) at=39m"
+expect = 8.4
+rtol = 0.005
+
+[[measure]]
+case = "powerup"
+name = "gate_q7"
+meas = "max v(disg) from=12m to=40m"
+max = 0.3  # the discharge is off while running
+
+# ---- 12 V plugged in by mistake while the buck runs, short leads
+[[case]]
+name = "hotplug_12v"
+analysis = ".tran 1u 24m"
+alter = ["alter Rlead = 4m", "alter Rcon = 2m", "alter Llead = 0.2u", "alter @Vext[pulse] = [ 0 12 20m 1u 1u 1 2 ]", "alter @Vstop[pulse] = [ 0 5 1m 1u 1u 1 2 ]"]
+
+[[measure]]
+case = "hotplug_12v"
+name = "rail_max"
+meas = "max v(srv) from=20m to=24m"
+max = 11.6  # above the 9.8 V cut-off for a moment: Q2 is on already
+
+[[measure]]
+case = "hotplug_12v"
+name = "i_peak"
+meas = "max i(vsrc) from=19m to=24m"
+max = 150
+
+[[measure]]
+case = "hotplug_12v"
+name = "t_over"
+meas = "trig v(srv) val=9.3 rise=1 targ v(srv) val=9.3 fall=1"
+max = 5e-3  # the clamp and R9 take it down
+
+[[measure]]
+case = "hotplug_12v"
+name = "rail_after"
+meas = "find v(srv) at=23.9m"
+max = 9.8  # Q2 is open; an idle rail keeps this until a servo draws it down
+
+# ---- The external lead comes off its terminal, with 1 A of servos
+[[case]]
+name = "unplug_open"
+analysis = ".tran 5u 100m"
+alter = ["alter @Vext[pulse] = [ 0 8.4 0 10u 10u 1 2 ]", "alter @Vcon[pulse] = [ 1 0 40m 1u 1u 1 2 ]", "alter @Vstop[pulse] = [ 0 5 5m 1u 1u 1 2 ]", "alter @Viload[pulse] = [ 0 1 20m 10u 10u 1 2 ]"]
+
+[[measure]]
+case = "unplug_open"
+name = "t_back"
+meas = "trig at=40m targ v(srv) val=4.8 rise=last"
+max = 30e-3  # slower than a short: C24 empties through R14 alone
+
+[[measure]]
+case = "unplug_open"
+name = "rail_end"
+meas = "find v(srv) at=99m"
+expect = 5.1
+rtol = 0.03
+
+# ---- JP6 closed: 6.1 V, 3 A at 25 ms
+[[case]]
+name = "buck6"
+analysis = ".tran 5u 40m"
+alter = ["alter RJP6 = 1m", "alter @Vstop[pulse] = [ 0 5 5m 1u 1u 1 2 ]", "alter @Viload[pulse] = [ 0 3 25m 10u 10u 1 2 ]"]
+
+[[measure]]
+case = "buck6"
+name = "rail_3a"
+meas = "find v(srv) at=39m"
+expect = 6.04  # 6.115 V less Q3 at 3 A
+rtol = 0.02
+
+# ---- JP5 closed with only an external supply: +5 V is a leak through R13 and D5, and the servo rail comes on.
+# R1 raised: there is no bus, so nothing holds the e-stop line. This is the reason the README asks for 12 V, or USB and an external supply. It shows the hazard; it is no wanted state.
+[[case]]
+name = "jp5_ext_only"
+analysis = ".tran 5u 60m"
+alter = ["alter R5src = 100meg", "alter RJP5 = 1m", "alter @V5[dc] = 0", "alter @V12[dc] = 0", "alter R1 = 100meg", "alter @Vext[pulse] = [ 0 8.4 1m 10u 10u 1 2 ]"]
+
+[[measure]]
+case = "jp5_ext_only"
+name = "p5v"
+meas = "find v(p5v) at=59m"
+max = 2.5
+
+[[measure]]
+case = "jp5_ext_only"
+name = "rail"
+meas = "find v(srv) at=59m"
+min = 8.0

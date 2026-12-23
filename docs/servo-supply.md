@@ -1,0 +1,157 @@
+# Servo supply
+
+How SERV makes, selects, protects and cuts the servo rail (`SRV`). The
+schematic is `hardware/servo_supply.kicad_sch`; the SPICE check is
+`hardware/sim/`. Nothing here has been measured on a board yet.
+
+## The two sources
+
+| Source | Path | Rating |
+| --- | --- | --- |
+| Bus 12 V | F1 (3 A), D3, U3 (LMR33630), Q3 | 5.1 V, or 6.1 V with JP6 closed; 2 A until measured on the bench (U3 is a 3 A part) |
+| External supply on J7 | F2 (10 A), D4, Q1, Q2, both driven by U5 (LM74800) | 4.8 to 8.4 V; 10 A peak, 7.5 A continuous |
+
+The Nano has its own regulator (U1), so a stalled servo cannot reset it.
+
+F2 is run at no more than 75 % of its rating for long loads. Servos draw
+10 A only while they start or stall. A 15 A fuse of the same series fits the
+same pads, but the terminal is a 10 A part (UL).
+
+## Which one is used
+
+R13 and R14 divide the external input by 1.4545 into U4, a 74LVC1G17. C24
+filters it for 7 ms.
+
+| | Typical | Over tolerance |
+| --- | --- | --- |
+| External supply counts as present | 3.9 V rising | 3.3 to 4.6 V |
+| It counts as absent | 2.5 V falling | 1.8 to 3.3 V |
+| Distance between the two | 1.4 V | at least 0.75 V |
+
+The limits are the fitted part's (Diodes DS35124, −40 to 125 °C, 4.9 to 5.1 V
+on +5 V), with 1 % resistors. Typical means the middle of its range.
+
+Present means that Q5 holds the buck off and Q3 opens. Q1 blocks any current
+back into the external supply, and the buck only sources current, so a short
+time with both on is harmless. A supply that sags to 3.4 V under load stays
+selected, whatever the tolerances.
+
+When the external supply goes away, the buck takes over: after about 20 ms if
+the lead comes off, about 11 ms if the supply drops to 0 V. With 1 A of servos
+the rail falls to about 2 V in between: servos drop out for a moment, the Nano
+does not notice.
+
+## Protection
+
+- **Overvoltage:** U5 opens Q2 above 9.8 V (9.4 to 10.3 V) and closes it again
+  below 9.0 V (8.6 to 9.4 V). A 12 V supply that is there from the start
+  does not reach the rail. Plugged in while the buck runs, it does for a
+  moment, because Q2 is on already: up to 11 V on short, thick leads, above
+  9.3 V for 7 µs (simulated). The buck stays off as long as the supply is
+  there: A7 high with A6 near 0 V shows this state.
+- **Reversed supply:** Q1 and U5 block it. About 1.4 mA flows.
+- **Clamp:** D6 starts to conduct at 10.0 to 11.1 V, for servos that push
+  current back into the rail. If the buck fails with 12 V on its output, D6
+  loads it until F1 opens.
+- **Input spikes:** D3 on the 12 V side, D4 on the external side.
+
+## The e-stop
+
+The bus E-stop goes through R1, R2 (pull-down) and U2 to `ESTOP_OK`. Low,
+open, unplugged or no +5 V all mean stop:
+
+- U5 opens Q2 within 3 to 6 µs (TI) and the buck stops;
+- Q8 lets go of Q7's gate, R25 pulls it up from the rail itself, and Q7 puts
+  R17 (100 Ω) across the rail. This needs no +5 V, so it also works when the
+  slice is unplugged with an external supply fitted. Q7 lets go again near
+  its threshold, so the rail ends at about 2 V, up to 2.6 V;
+- U6 releases the five signal lines.
+
+| Rail falls from 8.4 V to 3 V | Time |
+| --- | --- |
+| nothing connected, with or without +5 V | 52 ms |
+| one servo holding, 0.3 A | 8 ms |
+
+JP5 (BENCH) overrides the stop for use without a backplane. It needs 12 V, or
+USB and an external supply. With an external supply alone, R13 and D5 leak the
++5 V net up to about 2 V; U2 already works at 1.65 V, so the servo rail comes
+on while the Nano is dead. With USB alone, about 4 V reaches +12 V through U1
+and can start the servo buck.
+
+Power returns by itself when the stop is released, at 2.5 V/ms. Firmware must
+hold its pulses until it is told to run again.
+
+This is a single-channel stop. If Q2 fails shorted, the external supply stays
+on. Do not use it as a rated safety function.
+
+## 10 A in the copper
+
+IPC-2221, outer layer, 1 oz: 10 A needs 7.2 mm for a 10 °C rise and 4.7 mm for
+20 °C. Measured on this board, tracks and filled zones together:
+
+| Cut | Copper | Rise at 10 A |
+| --- | --- | --- |
+| Terminal to F2 | 5.4 mm | 16 °C |
+| F2 to Q1 | 5.1 mm | 18 °C |
+| Q1 to Q2, at the narrowest | 6.95 mm | 11 °C |
+| Q2 to the headers | 6.9 mm | 11 °C |
+| Header rail | 10 to 12 mm | 5 °C |
+| GND return, both sides | 8 to 14 mm | 5 °C |
+
+At Q1's source pins the path narrows to 4.25 mm for about 2.5 mm, and Q2's
+source pins have a similar spot. Q1 and Q2 lose at
+most 0.37 W each at 10 A, about 18 °C, with no heatsink.
+
+## Heat in the buck
+
+U3's exposed pad has eight 0.3 mm vias to the ground copper on the bottom, and
+fifteen more vias stand right beside it. TI asks for twelve 0.25 mm vias under
+the pad. The calculation below has all 23 in it.
+
+I calculated the board's temperature from its own copper, two layers of 1 oz,
+in 0.5 mm cells. The result is 42 to 49 °C/W from the junction to the air
+around the board, for 10 and 6 W/m²K on each face (open air, and still air in
+a case). TI's 42.9 °C/W is for a 4-layer test board and does not apply.
+
+With U3's highest resistances at 6.1 V out, and the losses of Q3, L2, F1 and U1
+included:
+
+| Load | U3 loses | Junction above the air at the board | At 40 °C air |
+| --- | --- | --- | --- |
+| 3 A | 1.45 W | 71 to 87 °C | 111 to 127 °C |
+| 2 A | 0.70 W | 34 to 41 °C | 74 to 81 °C |
+
+The limit is 125 °C, so 3 A can pass it in still air, and the air inside a
+closed case is warmer than the room. The rating is therefore 2 A until U3's
+temperature is measured on the bench.
+
+## Plugging the external supply in while the buck runs
+
+Q2 is already on then, so the ramp does not apply. The simulation gives:
+
+| Lead | Peak | I²t | Energy in Q1 |
+| --- | --- | --- | --- |
+| 1 m of wire (1 µH, 30 mΩ) | 30 A | 0.04 A²s | 0.15 mJ |
+| short and thick (0.2 µH, 6 mΩ) | 59 A | 0.06 A²s | 0.16 mJ |
+
+It is over in about 0.1 ms. Q1 is conducting, not switching, with under 1 V
+across it, and is rated for 400 A pulses. 0.06 A²s is what F2 takes from its
+rated 10 A in 0.6 ms. Neither part is stressed. The spark is at the terminal.
+
+## The simulation
+
+`python3 hardware/sim/check.py` (needs `kicad-cli` and `ngspice` on PATH)
+compares the bench with the schematic, then runs 16 cases: external start,
+buck start, power-up with the external supply first, stop with and without
+load, loss of +5 V, three hot-plugs, overvoltage, a weak supply, a supply that
+drops to 0 V, an opened lead, a reversed supply, the 6.1 V setting, and JP5
+closed with only an external supply.
+
+The LM74800 and the parts are simplified from their datasheets, since TI's
+LM74800 model is encrypted. The buck is an averaged model: soft start, 3.5 A
+limit, no switching. TI's LMR33630 model loads in ngspice but does not start
+switching, so these stay open until a bench test:
+
+- ripple and loop stability of the buck with 470 µF on the rail (0.58 mF in
+  all; TI allows ten times the design value, here 0.88 mF);
+- hiccup and overload behaviour.

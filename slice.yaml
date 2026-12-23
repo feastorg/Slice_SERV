@@ -2,7 +2,7 @@
 schema_version: '2.2'
 id: slice-serv
 name: Servo Controller
-summary: 5-channel PWM servo controller slice.
+summary: Five-channel hobby servo controller on a 5 or 6 V supply from the bus or an external one, cut by the e-stop.
 category: actuation
 status: development
 hardware:
@@ -14,11 +14,6 @@ hardware:
     thickness: 1.6mm
   mounting:
     pattern: slice-S-v0
-  exceptions:
-  - item: zones.front_io:J1
-    reason: the Qwiic jack sits on the bottom edge 42.4 mm from the front, so a Qwiic cable reaches it only with the slice out of the case
-    retire_by: the next board revision puts J1 on the front edge
-    issue: 7
   mcu:
     form_factor: nano
   core: v1

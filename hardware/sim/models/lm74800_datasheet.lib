@@ -1,0 +1,59 @@
+* LM74800-Q1 FROM THE DATASHEET (TI SNOSD95C) - NOT TI'S MODEL, which is encrypted for PSpice.
+* Typical values, section 7.5 and 7.6:
+*   EN/UVLO: HGATE on above 1.231 V, off below 1.132 V; charge pump and DGATE off below 0.67 V
+*   OV: HGATE off above 1.231 V, on again below 1.13 V. SW: 19.5 ohm to VSNS while enabled
+*   CAP: 2.7 mA into it up to 12.7 V above VS; both gates wait for 6.6 V, and drop out at 5.5 V
+*   VS power-on reset: 2.6 V rising, 2.1 V falling
+*   HGATE: 55 uA up to 11.1 V above OUT; off, it is tied to OUT with about 260 mA (43 ohm at 11 V)
+*   HGATE turns off 4.6 us after EN falls and 4 us after OV rises
+*   DGATE: holds V(A) - V(C) at 10.5 mV: 12.3 uA sink around 0 V, 2.67 A sink below -4.5 mV,
+*          20 mA source above 177 mV
+* It does NOT model: tolerances, the fast paths' own delays (0.5 us reverse, 2.8 us forward), the
+*   shutdown currents, the CAP pin's load, temperature.
+* Pins: DGATE A VSNS SW OV EN GND HGATE OUT VS CAP C
+.subckt LM74800_DS dg a vsns sw ov en gnd hg out vs cap c
+.model cmp SW(Ron=1 Roff=1meg Vt=0 Vh=1)
+.model sen SW(Ron=1 Roff=1meg Vt=1.1815 Vh=0.0495)
+.model sov SW(Ron=1 Roff=1meg Vt=1.1805 Vh=0.0505)
+.model sdn SW(Ron=1 Roff=1meg Vt=0.706 Vh=0.036)
+.model scp SW(Ron=1 Roff=1meg Vt=6.05 Vh=0.55)
+.model spor SW(Ron=1 Roff=1meg Vt=2.35 Vh=0.25)
+.model swsns SW(Ron=19.5 Roff=100meg Vt=0.5 Vh=0.1)
+Vl vl 0 DC 1
+* logic nodes, 1 = true, each with a small time constant
+Sen vl nen en gnd sen
+Ren nen 0 1k
+Sov vl nov ov gnd sov
+Rov nov 0 1k
+Ssd vl nsd en gnd sdn
+Rsd nsd 0 1k
+Scp vl ncp cap vs scp
+Rcp ncp 0 1k
+Spor vl npor vs gnd spor
+Rpor npor 0 1k
+* filters: 4.6 us to 50 %
+Rf1 nen fen 1k
+Cf1 fen 0 6.6n
+Rf2 nov fov 1k
+Cf2 fov 0 5.8n
+Bon non 0 V = (V(fen) > 0.5) * (V(fov) < 0.5) * (V(ncp) > 0.5) * (V(npor) > 0.5)
+Ron non on 100
+Con on 0 1n
+Bdon ndon 0 V = (V(nsd) > 0.5) * (V(ncp) > 0.5) * (V(npor) > 0.5)
+Rdon ndon don 100
+Cdon don 0 1n
+Ssw vsns sw nsd 0 swsns
+Rin en gnd 30meg
+* charge pump, fed from VS
+Bcap vs cap I = V(nsd) * 2.7m * 0.5 * (1 + tanh((12.7 - V(cap, vs)) / 0.1))
+Rcap cap vs 100meg
+* gates
+Bhg cap hg I = V(on) * 55u * 0.5 * (1 + tanh((11.1 - V(hg, out)) / 0.2))
+Bhoff hg out I = (1 - V(on)) * 0.26 * tanh(V(hg, out) / 1)
+Bdg cap dg I = V(don) * 0.5 * (1 + tanh((11.5 - V(dg, a)) / 0.2)) * (20m / (1 + exp(-(V(a, c) - 0.177) / 0.003)) + 100u * max(tanh((V(a, c) - 0.0105) / 0.005), 0))
+Bdoff dg a I = tanh(V(dg, a) / 0.5) * ((1 - V(don)) * 1 + V(don) * (2.67 / (1 + exp((V(a, c) + 0.0045) / 0.0003)) + 12.3u * max(-tanh((V(a, c) - 0.0105) / 0.005), 0)))
+Rhg hg out 10meg
+Rdg dg a 10meg
+Ra a gnd 1meg
+Iq vs gnd DC 400u
+.ends

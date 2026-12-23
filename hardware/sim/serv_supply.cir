@@ -1,0 +1,106 @@
+* SERV servo supply: the external input (F2, Q1, Q2, U5), its detector (U4, D5), the servo buck (U3, Q3),
+* the e-stop buffer (U2) and the servo rail, with a battery or bench supply and a lumped servo load.
+* Read by check.py, which adds the analysis and compares the parts with the schematic.
+* R and C lines give their nodes in the order of the part's pins 1 and 2.
+.include "models/lm74800_datasheet.lib"
+.include "models/parts.lib"
+
+* The Slice's supplies and the bus e-stop line, changed by the cases
+V5 p5s 0 DC 5
+R5src p5s p5v 1m
+* What the +5 V net draws below its supply: the Nano's power LED, taken as 1.8 V and 1 kohm
+Dled p5v led DNANO
+Rled led 0 1k
+.model DNANO D(Is=1e-18 N=2)
+V12 p12v 0 DC 12
+Vstop estop 0 DC 5
+
+* External supply: Vext behind the lead's 20 mohm and 1 uH (about 1 m of pair) and a contact, Rcon and Scon.
+* Vcon opens and closes the contact.
+* Iset = 1 makes it a supply that gives up above Ilim amperes.
+Vext eext 0 DC 0
+Bsrc esrc 0 V = V(eext) * (V(iset) > 0.5 ? 0.5 * (1 - tanh((I(Vsrc) - V(ilim)) / 0.1)) : 1)
+Vsrc esrc es1 DC 0
+Viset iset 0 DC 0
+Vilim ilim 0 DC 3
+Rlead es1 es2 20m
+Llead es2 es3 1u
+Rdamp es2 es3 10
+Rcon es3 es4 10m
+Scon es4 ext_in con 0 CONTACT
+.model CONTACT SW(Ron=1m Roff=100meg Vt=0.5 Vh=0.1)
+Vcon con 0 DC 1
+* F2, 0451010: cold resistance taken as 7 mohm (datasheet not on file)
+RF2 ext_f ext_in 7m
+XD4 ext_f 0 TVS15CA
+
+* Ideal diode and switch
+MQ1 mid dg ext_f CSD18512
+MQ2 mid hg srv CSD18512
+XU5 dg ext_f ext_f ovs ov estop_ok 0 hg srv mid cpump mid LM74800_DS
+C20 ext_f 0 100n
+C21 cpump mid 220n
+C22 mid 0 100n
+R10 ov ovs 69.8k
+R11 0 ov 10k
+R12 hg dvdt 100
+C23 dvdt 0 22n
+
+* E-stop buffer
+R1 estop estop_f 1k
+R2 estop_f 0 100k
+* JP5 (BENCH), open
+RJP5 estop_f p5v 1t
+XU2 estop_f 0 estop_ok p5v LVC1G17
+R4 estop_ok 0 100k
+MQ4 stop estop_ok 0 N2N7002
+R5 stop p5v 10k
+
+* Detector: external supply present stops the buck
+R13 ext_f det 10k
+R14 det 0 22k
+C24 det 0 1u
+D5a 0 det BAT54
+D5b det p5v BAT54
+XU4 det 0 ext_ok p5v LVC1G17
+R16 estop_ok buck_en 10k
+MQ5 buck_en ext_ok 0 N2N7002
+
+* Servo buck, averaged, and its switch to the rail
+RF1 p12v v12s 30m
+D3 0 v12s DZ15
+C10 v12s 0 220n
+C11 v12s 0 10u
+C12 v12s 0 10u
+XU3 v12s buck_en fbs 0 sws bsts vccs LMR33630_AVG
+C13 bsts sws 100n
+C14 vccs 0 1u
+L2 sws vbk 10u
+R6 0 fbs 24.3k
+R7 vbk fbs 100k
+* JP6 (6 V), open
+R8 fbs v6sel 100k
+RJP6 v6sel 0 1t
+C15 0 vbk 22u
+C16 0 vbk 22u
+C17 0 vbk 22u
+C18 0 vbk 22u
+MQ3 vbk q3_g srv DMP6023
+R9 srv q3_g 100k
+MQ6 q3_g buck_en 0 N2N7002
+
+* Servo rail
+D6 0 srv DZ9
+XC26 srv 0 BULK
+C27 srv 0 10u
+C28 srv 0 10u
+R17 srv dis 100
+MQ7 dis disg 0 N2N7002
+R25 disg srv 100k
+MQ8 disg estop_ok 0 N2N7002
+R18 rail_sns srv 10k
+R19 rail_sns 0 10k
+* Servos: V(iload) amperes while the rail is above about 3 V
+Viload iload 0 DC 0
+Bload srv 0 I = V(iload) * 0.5 * (1 + tanh((V(srv) - 3) / 0.2))
+.options method=gear reltol=2e-3 abstol=1e-8 vntol=1e-5 gmin=1e-10 cshunt=20p itl4=500
