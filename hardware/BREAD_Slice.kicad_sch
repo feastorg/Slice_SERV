@@ -2479,7 +2479,7 @@
 		)
 		(uuid "f2c15c7c-1054-536e-9371-87ffb38a02e6")
 	)
-	(text "High = run. Low, open, unplugged or no +5 V: ESTOP_OK is low, both servo supplies are off,\nthe rail is emptied and the servo signals are released.\nPower comes back by itself when the stop is released; firmware must hold its pulses until told to run.\nJP5 (BENCH) pulls the input high for use without a backplane. Open in a Loaf. With JP5 closed, have the bus 12 V or\nan external supply connected: from USB alone, about 4 V reaches +12V through U1 and can start the servo buck."
+	(text "High = run. Low, open, unplugged or no +5 V: ESTOP_OK is low, both servo supplies are off,\nthe rail is emptied and the servo signals are released.\nPower comes back by itself when the stop is released; firmware must hold its pulses until told to run.\nJP5 (BENCH) pulls the input high for use without a backplane. Open in a Loaf. With JP5 closed, connect 12 V,\nor USB and an external supply. External alone: the servo rail can come on with the Nano dead. USB alone: it can start the servo buck."
 		(exclude_from_sim no)
 		(at 81.28 118.11 0)
 		(effects
@@ -2513,7 +2513,7 @@
 		)
 		(uuid "441d63af-8a9f-5596-ac53-b459c9fe3b91")
 	)
-	(text "Pin 1 signal, pin 2 supply, pin 3 GND. The supply is the middle pin,\nso a reversed plug only swaps signal and GND, and the 1k holds that to 8 mA.\nEach pin is a 3 A part; the five servos share 10 A, or 2 A (3 A short) from the buck.\nThe 100k resistors keep every input low while the Nano resets."
+	(text "Pin 1 signal, pin 2 supply, pin 3 GND. The supply is the middle pin,\nso a reversed plug only swaps signal and GND, and the 1k holds that to 8 mA.\nEach pin is a 3 A part; the five servos share 10 A, or 2 A from the buck.\nThe 100k resistors keep every input low while the Nano resets."
 		(exclude_from_sim no)
 		(at 83.82 259.08 0)
 		(effects
