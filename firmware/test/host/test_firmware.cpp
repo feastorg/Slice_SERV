@@ -92,6 +92,7 @@ int main()
     CHECK(send("SET 1 1100") == "ERR: RAIL\r\n");
     CHECK(none());
     hostAnalog[A6] = 522; // 5.10 V
+    run(1);
 
     // Each servo on its own pin, and only the one named.
     CHECK(send("SET 1 1100") == "OK: servo 1 1100\r\n");
@@ -212,6 +213,88 @@ int main()
     CHECK(send("SET 2 1500") == "OK: servo 2 1500\r\n");
     run(1);
     CHECK(led(0, 25, 0));
+
+    // A line that was begun before a stop, or during one, does not run after it,
+    // whether the sketch has read it or it still waits in the receive buffer.
+    // One begun after the release does.
+    send("OFF");
+    struct { const char *before, *during, *after; } split[] = {
+        {"SET 1 15", "", "00\n"}, {"", "SET 1 15", "00\n"}, {"SET 1", " 1", "500\n"}, {"SET 1 1500", "", "\n"}};
+    for (int hold = 0; hold < 2; hold++) // the e-stop, then the servo rail
+        for (int unread = 0; unread < 2; unread++)
+            for (const auto &l : split)
+            {
+                const auto stop = [&](bool on) {
+                    if (hold == 0)
+                        hostLevel[ESTOP] = on ? LOW : HIGH;
+                    else
+                        hostAnalog[A6] = on ? 0 : 522;
+                };
+                CHECK(send("SET 5 1500") == "OK: servo 5 1500\r\n");
+                Serial.out.clear();
+                Serial.room = unread ? 0 : SERIAL_TX_BUFFER_SIZE - 1;
+                Serial.in += l.before;
+                run(2);
+                stop(true);
+                run(200);
+                CHECK(none());
+                Serial.in += l.during;
+                run(2);
+                stop(false);
+                run(200);
+                Serial.in += l.after;
+                run(1);
+                Serial.room = SERIAL_TX_BUFFER_SIZE - 1;
+                run(3);
+                CHECK(none());
+                CHECK(printed("ERR: STALE, send it again\r\n") && !printed("OK"));
+                CHECK(send("SET 1 1500") == "OK: servo 1 1500\r\n");
+                send("OFF");
+            }
+    // Whole lines that waited through the release, and one that came after it.
+    Serial.room = 0;
+    hostLevel[ESTOP] = LOW;
+    run(1);
+    Serial.in = "SET 1 1500\nSET 2 1500\nSET 3 15";
+    hostLevel[ESTOP] = HIGH;
+    run(30);
+    Serial.in += "00\nSET 4 1500\n";
+    Serial.room = SERIAL_TX_BUFFER_SIZE - 1;
+    run(6);
+    CHECK(pulses(0, 0, 0, 1500, 0));
+
+    // A zero byte does not end a line early.
+    send("OFF");
+    Serial.out.clear();
+    Serial.in = std::string("SET 1 1500\0 1\n", 14);
+    run(2);
+    CHECK(none() && printed("ERR: line too long\r\n"));
+
+    // A rail that flickers trips on the third dip within a second; dips further
+    // apart are let pass.
+    send("SET 1 1500");
+    for (int i = 0; i < 6; i++)
+    {
+        hostAnalog[A6] = 0;
+        run(90);
+        hostAnalog[A6] = 522;
+        run(500);
+    }
+    CHECK(pulses(1500, 0, 0, 0, 0));
+    run(1000);
+    Serial.out.clear();
+    int dips = 0;
+    while (pulse[0] && dips < 20)
+    {
+        dips++;
+        hostAnalog[A6] = 0;
+        run(90);
+        hostAnalog[A6] = 522;
+        run(10);
+    }
+    CHECK(dips == 3 && none() && printed("ERR: RAIL, pulses off\r\n"));
+    send("SET 3 1500");
+    send("OFF 3");
 
     // Two lines at once are two commands, one per pass.
     Serial.in = "OFF 2\nSET 3 1500\n";

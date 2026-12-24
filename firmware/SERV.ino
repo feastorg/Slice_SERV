@@ -25,6 +25,7 @@ const unsigned long RX_IDLE_MS = 100;
 // for about 20 ms, which does not count.
 const int RAIL_MIN = 307; // 3 V / 2 in ADC counts
 const unsigned long RAIL_MS = 100;
+const uint8_t RAIL_DIPS = 3; // this many dips within a second do count
 
 Servo servo[SERVOS];
 int pulse[SERVOS]; // us, 0 = no pulses
@@ -71,13 +72,24 @@ bool railOn() { return analogRead(RAIL_PIN) >= RAIL_MIN; }
 
 // Servo power can fail while USB keeps the Nano running. Pulses that went on
 // would throw the servos to their positions when it returns.
-void pollRail() {
-  static unsigned long lastOn = 0;
+void pollRail(bool on) {
+  static unsigned long lastOn = 0, firstDip = 0;
+  static uint8_t dips = 0;
+  static bool wasOn = true;
   bool any = false;
   for (uint8_t i = 0; i < SERVOS; i++) any |= pulse[i] > 0;
-  if (!any || railOn()) {
+  if (!any) dips = 0;
+  if (any && wasOn && !on) {
+    if (!dips || millis() - firstDip >= 1000) {
+      firstDip = millis();
+      dips = 0;
+    }
+    dips++;
+  }
+  wasOn = on;
+  if (!any || on) {
     lastOn = millis();
-  } else if (millis() - lastOn >= RAIL_MS) {
+  } else if (dips >= RAIL_DIPS || millis() - lastOn >= RAIL_MS) {
     tripped = true;
     stopAll();
     Serial.println(F("ERR: RAIL, pulses off"));
@@ -148,6 +160,19 @@ void handleLine(char *line) {
 char rxLine[24];
 uint8_t rxLen = 0;      // stops at sizeof rxLine, which marks a line too long
 bool rxOverrun = false; // dropping input until the line is idle
+uint8_t rxOld = 0;      // unread bytes from before the end of the last stop
+bool rxStale = false;   // the line in hand has a byte from before it
+
+// A line begun before a stop, or while it lasted, must not run after it: only a
+// new command may move a servo. No power on the rail counts as a stop here.
+void pollStale(bool held) {
+  static bool wasHeld = false;
+  if (wasHeld && !held) {
+    rxOld = Serial.available();
+    rxStale = rxLen > 0;
+  }
+  wasHeld = held;
+}
 
 // A full receive buffer may have lost bytes, and what is left can join up into
 // a command that was never sent, such as another position. So nothing from
@@ -161,6 +186,8 @@ void pollOverrun() {
     if (Serial.available() < SERIAL_RX_BUFFER_SIZE - 1) return;
     rxOverrun = true;
     rxLen = 0;
+    rxOld = 0;
+    rxStale = false;
     tripped = true;
     stopAll();
     Serial.println(F("ERR: OVERRUN, pulses off"));
@@ -177,15 +204,22 @@ void pollOverrun() {
 void pollSerial() {
   while (Serial.available()) {
     const char c = Serial.read();
+    if (rxOld) {
+      rxOld--;
+      rxStale = true;
+    }
     if (c == '\r') continue;
+    if (c == '\0') rxLen = sizeof rxLine; // it would end the line early
     if (c != '\n') {
       if (rxLen < sizeof rxLine) rxLine[rxLen++] = c;
       continue;
     }
-    const bool fits = rxLen < sizeof rxLine;
+    const bool fits = rxLen < sizeof rxLine, stale = rxStale && rxLen;
     if (fits) rxLine[rxLen] = '\0';
     rxLen = 0;
-    if (fits) handleLine(rxLine);
+    rxStale = false;
+    if (stale) Serial.println(F("ERR: STALE, send it again"));
+    else if (fits) handleLine(rxLine);
     else Serial.println(F("ERR: line too long"));
     return;
   }
@@ -242,7 +276,9 @@ void setup() {
 void loop() {
   wdt_reset();
   onEstop(estop.poll(millis()));
-  pollRail();
+  const bool power = railOn();
+  pollRail(power);
+  pollStale(estop.asserted() || !power);
   pollOverrun();
   statusLed.set(bsc::StatusLed::stateFor(estop.asserted(), tripped));
 

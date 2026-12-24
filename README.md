@@ -139,13 +139,22 @@ an external supply is present.
 - **E-stop.** The sketch reads D2 with no internal pull-up. While it is LOW there
   are no pulses, `SET` answers `ERR: ESTOP`, and the status LED is red. After
   release the rail comes back by itself, but a servo gets no pulses until its
-  own new `SET`.
+  own new `SET`. A line begun before the release does not count: it answers
+  `ERR: STALE, send it again`. The same goes for one begun before the servo power
+  came back.
 - **Lost servo power.** When the rail stays under 3 V for 0.1 s, for example
   because the 12 V is gone while USB keeps the Nano running, the sketch stops all
   pulses and prints `ERR: RAIL, pulses off`. The status LED is amber until the
   next `SET`. `SET` answers `ERR: RAIL` while there is no servo power. When it
-  returns, a servo gets no pulses until its own new `SET`.
+  returns, a servo gets no pulses until its own new `SET`. Three dips within a
+  second count as lost power too; one or two short ones, as when the source
+  changes, are let pass.
 - **Lost 5 V.** The Nano restarts, or reads a stop on D2, with the same result.
+- **USB power.** `rail:` is measured against the Nano's 5 V. On USB alone that can be
+  4.5 V: the rail then reads about 11 % high, and the 3 V limit is 2.7 V.
+- **Cut pulses.** The sketch lets a pulse end before it stops, because a cut one is a
+  position of its own. A reset does cut one, and so does the e-stop's own hardware,
+  which switches the signals and the servo rail off at once.
 - **Lost serial bytes.** Wait for each reply before the next command: the receive
   buffer holds 63 bytes. When it has been full, the sketch stops all pulses,
   prints `ERR: OVERRUN, pulses off`, and drops everything it receives until the
