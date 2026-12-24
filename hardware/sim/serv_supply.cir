@@ -49,8 +49,9 @@ C23 dvdt 0 22n
 * E-stop buffer
 R1 estop estop_f 1k
 R2 estop_f 0 100k
-* JP5 (BENCH), open
-RJP5 estop_f p5v 1t
+* JP5 (BENCH), open, and its series resistor
+RJP5 estop_f jp5r 1t
+R26 jp5r p5v 10k
 XU2 estop_f 0 estop_ok p5v LVC1G17
 R4 estop_ok 0 100k
 MQ4 stop estop_ok 0 N2N7002
