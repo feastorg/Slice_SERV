@@ -4297,7 +4297,7 @@
 				)
 			)
 		)
-		(property "Value" "10A 125V"
+		(property "Value" "10A fast, rating to confirm"
 			(at 66.04 48.26 90)
 			(effects
 				(font
@@ -8180,19 +8180,21 @@
 		(dnp no)
 		(uuid "3a9844d7-0a66-5c71-8a8d-01d00c221ad4")
 		(property "Reference" "F1"
-			(at 35.56 163.195 90)
+			(at 27.94 158.75 90)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
+				(justify right)
 			)
 		)
-		(property "Value" "3A 32V"
-			(at 35.56 165.1 90)
+		(property "Value" "3A fast, rating to confirm"
+			(at 27.94 161.29 90)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
+				(justify right)
 			)
 		)
 		(property "Footprint" "Fuse:Fuse_1206_3216Metric"
