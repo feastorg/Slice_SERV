@@ -1,5 +1,5 @@
-# slice.yaml: BREAD Slice manifest, schema 2.2 (bread-infra spec/slice/slice-manifest-spec.md)
-schema_version: '2.2'
+# slice.yaml: BREAD Slice manifest, schema 2.3 (bread-infra spec/slice/slice-manifest-spec.md)
+schema_version: '2.3'
 id: slice-serv
 name: Servo Controller
 summary: Five-channel hobby servo controller on a 5 or 6 V supply from the bus or an external one, cut by the e-stop.
@@ -17,6 +17,9 @@ hardware:
   mcu:
     form_factor: nano
   core: v1
+  heights:
+    U3: 1.7 # DDA package, at most (TI LMR33630)
+    U5: 0.8 # DRR package, at most (TI LM7480-Q1)
 interfaces:
   host:
     address_default: null
