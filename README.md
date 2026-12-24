@@ -48,7 +48,8 @@ An external supply switches the bus supply off by itself. One above about
 slice runs, the servos see up to 11 V for a few microseconds.
 
 **Use an external supply whose negative is not joined to the Loaf's.** A laptop on the
-Nano's USB can join them too. If they are joined, much of the servo current returns through
+Nano's USB can join them too. Commands come over USB, so check this first: with an earthed
+computer and an earthed supply the negatives are joined. If they are joined, much of the servo current returns through
 the bus ground, also with everything wired correctly, because the board's own ground is a
 better path than most supply leads. By calculation 4.8 of 7.5 A go that way with a lead of
 1 m of AWG18 (21 mΩ). At 10 A one bus pin then carries 3.1 A, over its 3 A. If you must
@@ -62,7 +63,7 @@ and F2 does not see it. Fit a 10 A fuse at the supply's +, and check the
 polarity with a meter.
 
 **Connect J7's − first and remove it last,** with the supply off. With − loose
-and the negatives joined, the servo current, 7.5 A or more, returns through the
+and the negatives joined, the whole servo current returns through the
 bus ground, which is not made for it.
 
 ## E-stop
@@ -134,7 +135,9 @@ each; Bourns SRP6060FA-100M fits L2's pads.
 ## Use
 
 Firmware: `firmware/SERV.ino`, a serial sketch for rev B. It does not answer
-on the slot I2C bus yet. Build it with `pio run` in `firmware/`;
+on the slot I2C bus yet, so a Loaf's controller cannot reach it: commands come over
+the Nano's USB only. There is no link timeout. If the computer or its cable fails, the
+servos hold their last positions until the e-stop. Build it with `pio run` in `firmware/`;
 `make -C test/host` there runs its host tests, after `pio pkg install`. It has
 not run on a board.
 
@@ -149,7 +152,7 @@ Serial at 115200 baud, one command per line:
 | --- | --- |
 | `SET <1-5> <us>` | Holds a servo at this pulse width, in microseconds. Refused outside its limits. |
 | `LIMIT <1-5> <min> <max>` | Sets a servo's limits, inside 500-2500. Send `OFF` for that servo first. |
-| `OFF` or `OFF <1-5>` | Stops the pulses of all servos, or of one. The rail stays on: analog servos go limp, many digital ones hold. |
+| `OFF` or `OFF <1-5>` | Stops the pulses of all servos, or of one. If `OK: off` does not come back, send it again. The rail stays on: analog servos go limp, many digital ones hold. |
 
 The limits are 1000-2000 µs after every reset, a quarter turn on most servos.
 Widen them only as far as your servo and what it drives can go: a servo pushed
