@@ -73,23 +73,23 @@ bool railOn() { return analogRead(RAIL_PIN) >= RAIL_MIN; }
 // Servo power can fail while USB keeps the Nano running. Pulses that went on
 // would throw the servos to their positions when it returns.
 void pollRail(bool on) {
-  static unsigned long lastOn = 0, firstDip = 0;
+  static unsigned long lastOn = 0;
+  static unsigned long dipAt[RAIL_DIPS]; // the last ones, newest first
   static uint8_t dips = 0;
   static bool wasOn = true;
   bool any = false;
   for (uint8_t i = 0; i < SERVOS; i++) any |= pulse[i] > 0;
   if (!any) dips = 0;
   if (any && wasOn && !on) {
-    if (!dips || millis() - firstDip >= 1000) {
-      firstDip = millis();
-      dips = 0;
-    }
-    dips++;
+    for (uint8_t i = RAIL_DIPS - 1; i; i--) dipAt[i] = dipAt[i - 1];
+    dipAt[0] = millis();
+    if (dips < RAIL_DIPS) dips++;
   }
   wasOn = on;
+  const bool flicker = dips == RAIL_DIPS && dipAt[0] - dipAt[RAIL_DIPS - 1] < 1000;
   if (!any || on) {
     lastOn = millis();
-  } else if (dips >= RAIL_DIPS || millis() - lastOn >= RAIL_MS) {
+  } else if (flicker || millis() - lastOn >= RAIL_MS) {
     tripped = true;
     stopAll();
     Serial.println(F("ERR: RAIL, pulses off"));

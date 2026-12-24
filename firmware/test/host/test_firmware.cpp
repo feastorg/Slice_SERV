@@ -293,6 +293,28 @@ int main()
         run(10);
     }
     CHECK(dips == 3 && none() && printed("ERR: RAIL, pulses off\r\n"));
+    // Any three count, also after earlier ones: the first series starts them
+    // at 0, 900, 1100 and 1300 ms. 1000 ms from a first to a third is let pass.
+    struct { int gap[3]; bool trips; int last; } series[] = {
+        {{900, 200, 200}, true, 3}, {{100, 900, 100}, false, 3}, {{100, 899, 100}, true, 2}};
+    for (const auto &t : series)
+    {
+        CHECK(send("SET 1 1500") == "OK: servo 1 1500\r\n");
+        int at = 0;
+        for (int i = 0; i < 4 && pulse[0]; i++)
+        {
+            hostAnalog[A6] = 0;
+            run(10);
+            hostAnalog[A6] = 522;
+            at = i;
+            if (i < 3)
+                run(t.gap[i] - 10);
+        }
+        CHECK(none() == t.trips);
+        CHECK(at == t.last);
+        run(1); // the rail is back
+        CHECK(send("OFF") == "OK: off\r\n");
+    }
     send("SET 3 1500");
     send("OFF 3");
 
