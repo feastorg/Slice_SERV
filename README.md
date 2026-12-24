@@ -46,22 +46,23 @@ microseconds.
 
 ## E-stop
 
-While the bus E-stop is low, open or unplugged, or the slice has no 5 V, both
-servo supplies are off, the rail is discharged and the signal lines are
-released. Servos go limp: a load they hold up will drop. The rail falls below
-3 V in about 8 ms with one servo holding, and within about 60 ms with none
+While the bus E-stop is low, open or unplugged, or the slice's 5 V is below
+2.9 V, both servo supplies are off, the rail is discharged and the signal lines
+are released. Servos go limp: a load they hold up will drop. The rail falls
+below 3 V in 8 to 9 ms with one servo holding, and within about 60 ms with none
 (simulated).
 
-**Power returns by itself when the stop is released.** Firmware must hold its
-pulses until it is told to run again.
+**Power returns by itself when the stop is released**, and 0.12 to 0.28 s after
+the 5 V comes back. Firmware must hold its pulses until it is told to run again.
 
 For bench use without a backplane, close JP5 ("BENCH"), and connect 12 V, or
 USB and an external supply. JP5 pulls the e-stop input high through R26
-(10 kΩ), so the slice runs with pin 6 open, and a LOW on pin 6 still stops it. With an external supply alone, the servo rail can
-come on while the Nano is dead. With USB alone, about 4 V reaches the +12V net
-through U1 and can start the servo buck from the USB port. Open JP5 before the
-slice goes into a Loaf: closed, it also pulls the shared stop line high, so an
-open line no longer stops any slice on it.
+(10 kΩ), so the slice runs with pin 6 open, and a LOW on pin 6 still stops it.
+With an external supply alone the Nano is dead and the servo rail stays off.
+Do not run it from USB alone: about 4 V reaches the +12V net through U1 and can
+start the servo buck from the USB port. Open JP5 before the slice goes into a
+Loaf: closed, it also pulls the shared stop line high, so an open line no longer
+stops any slice on it.
 
 ## Nano pin map
 
@@ -83,7 +84,7 @@ A6 and A7 are analog inputs only: read them with `analogRead`.
 - Built: not yet built. The silkscreen title reads "BREAD Slice / Servo /
   Controller / SLC_SERV / G3 r1 12-2026".
 - Assembly: solder by hand the Nano (A1), C26, D1, J1 and J2-J7. The other
-  77 parts have JLC numbers. Seven sit on the bottom side: the logic
+  82 parts have JLC numbers. Seven sit on the bottom side: the logic
   regulator's six and C7, the LED's capacitor.
 - Assembly: snap the JLC panel's rails off and sand the edge before soldering
   the hand parts; a break-off tab sits partly in front of D1.
@@ -92,8 +93,9 @@ A6 and A7 are analog inputs only: read them with `analogRead`.
 - Known limits:
   - At 3 A, U3 can pass its 125 °C limit in still air: I estimate 111 to
     127 °C with 40 °C air at the board. Hence 2 A until measured on the bench.
-  - F2's breaking current at 8.4 V is not confirmed; the fuse maker's
-    datasheet has not been read. Fuse a large battery at the battery too.
+  - The voltage ratings and breaking currents of F1 and F2 are not confirmed;
+    the fuse maker's datasheets have not been read. Fuse a large battery at the
+    battery too.
   - The headers' 3 A per pin is the usual catalogue value, not read from the
     maker's datasheet.
   - The E-stop is one channel: a shorted Q2 would leave an external supply on.

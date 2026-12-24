@@ -57,8 +57,8 @@ does not notice.
 
 ## The e-stop
 
-The bus E-stop goes through R1, R2 (pull-down) and U2 to `ESTOP_OK`. Low,
-open, unplugged or no +5 V all mean stop:
+The bus E-stop goes through R1, R2 (pull-down), R28 and U2 to `ESTOP_OK`. Low,
+open, unplugged, or +5 V below 2.9 V all mean stop:
 
 - U5 opens Q2 within 3 to 6 µs (TI) and the buck stops;
 - Q8 lets go of Q7's gate, R25 pulls it up from the rail itself, and Q7 puts
@@ -70,27 +70,78 @@ open, unplugged or no +5 V all mean stop:
 | Rail falls from 8.4 V to 3 V | Time |
 | --- | --- |
 | nothing connected, with or without +5 V | 52 ms, or 60 ms if the buck ran before |
-| one servo holding, 0.3 A | 8 ms |
+| one servo holding, 0.3 A | 8 ms, or about 9 ms if the buck ran before |
+
+### No +5 V means off
+
+U7 (TLV803S) watches the +5 V net. Below 2.93 V (2.87 to 2.99 V) its open drain
+holds U2's input LOW, so U2 drives `ESTOP_OK` LOW, whatever the stop line or
+D2 does, down to 1.65 V. That one signal turns off U5 and the buck and starts the discharge.
+
+| +5 V net | What holds `ESTOP_OK` | Level |
+| --- | --- | --- |
+| 1.65 to 2.9 V | U2, its input held LOW by U7 | 0.7 V at most, also with D2 driven HIGH |
+| 1.1 to 1.65 V | R4 (10 kΩ), assuming U2 does not drive HIGH; it is not specified here | 0.5 V with D2's 20 kΩ pull-up |
+| below 1.1 V | nothing above the net's own voltage | below U5's 1.2 V turn-on |
+
+Q8 needs 1.0 V, U5 and U3 about 1.2 V. Two limits remain in the middle row:
+
+- R4 could not hold against an output that drives. The net can stay in this
+  range: with 12 V on, no external supply and two 4.7 kΩ bus pull-ups it sits at
+  1.49 V (simulated).
+- D2 driven HIGH does turn the servo rail on while +5 V rises slowly: with pin 6
+  LOW and a 100 ms rise, `ESTOP_OK` reaches 1.45 V and the rail 8.4 V
+  (simulated). A 1 ms rise does not do it. It takes a Nano without brown-out
+  reset; with the usual fuses the Nano is held in reset below 2.7 V.
+
+The +5 V net is not at 0 V when its supply is gone (simulated):
+
+| Feed into a dead +5 V net | Net | Servo rail |
+| --- | --- | --- |
+| external supply, through R13 and D5 | 0.7 V | off |
+| the same, and a live bus's two 4.7 kΩ I2C pull-ups through the Nano's pins | 1.9 V | off |
+| the same, and a 5 V push-pull output on INT or SYNC, 150 Ω | 4 V | follows the stop line |
+
+R27 (1 kΩ) loads the net. Without it, and with no Nano fitted, R13 alone would
+lift the net to 5.8 V and turn the servos on. In the last row the net is up and
+the Nano runs from it. It takes more than 2 mA to get there: a push-pull
+output, not pull-ups.
+
+U7 lets go 0.12 to 0.28 s after +5 V is above 2.97 V, so servo power comes on
+that much later at power-up. Releasing or pressing the stop has no such delay.
+A dip below 2.9 V for more than about 10 µs is a stop too: the rail is off until
+the delay has passed. Servos can cause that only on USB alone, a case to avoid
+anyway: with 12 V or an external supply they draw nothing from +5 V.
+
+R28 (47 kΩ) keeps U7 from pulling down the stop line that all slices share: a
+slice without +5 V loads it with 32 kΩ (R2, and R28 with R1), the others with
+100 kΩ. If the line has only a 10 kΩ pull-up, three powered slices and one without
++5 V already leave 3.12 V, where a HIGH is sure from 3.33 V: they may refuse to
+start, which is the safe side. A line fed through 1 kΩ has margin (4.72 V).
+
+The leakage of U2 and U7 (5.35 µA at most) shifts U2's input by up to 0.26 V, or
+to 0.78 V with pin 6 and JP5 both open, still a sure LOW. The high-impedance net
+is a few millimetres long, so it needs no capacitor.
 
 JP5 (BENCH) is for use without a backplane. It pulls U2's input to +5 V
 through R26 (10 kΩ), against R1 (1 kΩ) to pin 6 and R2 (100 kΩ) to GND:
 
-| JP5 | Pin 6 | U2's input at +5 V | Slice |
-| --- | --- | --- | --- |
-| closed | LOW, 0 V | 0.45 V | stop |
-| closed | LOW, 0.4 V, a transistor | 0.81 V | stop |
-| closed | open | 4.5 V | run |
-| open | open | 0 V | stop |
+| JP5 | Pin 6 | U2's input at +5 V | with USB at 4.4 V | Slice |
+| --- | --- | --- | --- | --- |
+| closed | LOW, 0 V | 0.45 V | 0.40 V | stop |
+| closed | LOW, 0.4 V, a transistor | 0.81 V | 0.76 V | stop |
+| closed | open | 4.5 V | 4.0 V | run |
+| open | open | 0 V | 0 V | stop |
 
-U2 (Diodes 74LVC1G17) reads LOW for sure below 1.3 V and HIGH above 3.1 V, so
-a LOW of up to 0.9 V at pin 6 stops the slice, from a Loaf, a controller or
-another slice. JP5 then feeds 0.45 mA into the line. Closed in a Loaf, it
+U2 (Diodes 74LVC1G17) reads LOW for sure below 1.3 V and HIGH above 3.1 V with
++5 V at 4.9 to 5.1 V, and below 1.18 V and above 2.7 V at 4.4 V. Less the leakage
+shift, a LOW of up to 0.55 V at pin 6 stops the slice, from a Loaf, a controller
+or another slice. JP5 then feeds 0.45 mA into the line. Closed in a Loaf, it
 would hold an open line high for every slice on it.
 
 Bench use needs 12 V, or USB and an external supply. With an external supply
-alone, R13 and D5 leak the +5 V net up to about 2 V; U2 already works at
-1.65 V, so the servo rail comes on while the Nano is dead. With USB alone,
-about 4 V reaches +12 V through U1 and can start the servo buck.
+alone the Nano is dead and the servo rail stays off. USB alone is the case to
+avoid: about 4 V reaches +12 V through U1 and can start the servo buck.
 
 Power returns by itself when the stop is released, at 2.5 V/ms. Firmware must
 hold its pulses until it is told to run again.
@@ -155,12 +206,15 @@ rated 10 A in 0.6 ms. Neither part is stressed. The spark is at the terminal.
 ## The simulation
 
 `python3 hardware/sim/check.py` (needs `kicad-cli` and `ngspice` on PATH)
-compares the bench with the schematic, then runs 20 cases: external start,
-buck start, power-up with the external supply first, stop with and without
-load, loss of +5 V, three hot-plugs, overvoltage, a weak supply, a supply that
-drops to 0 V, an opened lead, a reversed supply, the 6.1 V setting, an
-open pin 6, and JP5 closed with pin 6 LOW, going LOW, open, and with only an
-external supply.
+compares the bench with the schematic, then runs 32 cases: external start, buck
+start, power-up with the external supply first, stop with and without load,
+loss of +5 V and a dip in it, three hot-plugs, overvoltage, a weak supply, a
+supply that drops to 0 V, an opened lead, a reversed supply, the 6.1 V setting,
+an open pin 6, and JP5 closed with pin 6 LOW, going LOW, open, and with only an
+external supply. Three more have a dead +5 V net, an external supply and the
+stop line HIGH, one loses +5 V while running, one feeds the net from the bus,
+three pull or drive D2 HIGH against a LOW on pin 6, two run on USB at 4.4 V,
+and one stops a holding servo after the buck has run.
 
 The LM74800 and the parts are simplified from their datasheets, since TI's
 LM74800 model is encrypted. The buck is an averaged model: soft start, 3.5 A
