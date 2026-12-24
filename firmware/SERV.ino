@@ -104,6 +104,33 @@ void printOk(const __FlashStringHelper *what, long n, long a) {
   Serial.print(a);
 }
 
+// Follows every byte of the lines. At the end of one that ends in OFF or OFF <n> it
+// stops those pulses, whatever is before it, and returns true: refused behind a cut
+// line, it would leave a servo driven.
+bool takeOff(char c) {
+  static uint8_t seen = 0; // of "OFF 1": 3 is OFF, 4 the space, 5 the servo
+  static uint8_t i;
+  if (c == '\r' || c == '\0') return false;
+  c = toupper(c);
+  if (c == '\n') {
+    const uint8_t was = seen;
+    seen = 0;
+    if (was < 3) return false;
+    if (was == 5) stopPulses(i);
+    else stopAll();
+    Serial.println(F("OK: off"));
+    return true;
+  }
+  if (c == 'O') seen = 1;
+  else if (c == 'F' && (seen == 1 || seen == 2)) seen++;
+  else if (c == ' ' && seen >= 3) seen = max(seen, 4);
+  else if (c >= '1' && c < '1' + SERVOS && seen == 4) {
+    seen = 5;
+    i = c - '1';
+  } else seen = 0;
+  return false;
+}
+
 void handleLine(char *line) {
   char *arg[4];
   uint8_t n = 0;
@@ -145,12 +172,6 @@ void handleLine(char *line) {
         Serial.print(' ');
         Serial.println(b);
       }
-      return;
-    }
-    if (n <= 2 && !strcmp(arg[0], "OFF")) {
-      if (n == 1) stopAll();
-      else stopPulses(i);
-      Serial.println(F("OK: off"));
       return;
     }
   }
@@ -210,6 +231,11 @@ void pollSerial() {
       rxOld--;
       rxStale = true;
     }
+    if (takeOff(c)) { // however old: servos may still be driven after a dip in the rail
+      rxLen = 0;
+      rxStale = false;
+      return;
+    }
     if (c == '\r') continue;
     if (c == '\0') rxLen = sizeof rxLine; // it would end the line early
     if (c != '\n') {
@@ -220,10 +246,7 @@ void pollSerial() {
     if (fits) rxLine[rxLen] = '\0';
     rxLen = 0;
     rxStale = false;
-    // An OFF counts however old it is: servos may still be driven after a dip
-    // in the rail. A line that starts with OFF can do nothing else.
-    const bool off = fits && !strncmp(rxLine + strspn(rxLine, " "), "OFF", 3);
-    if (stale && !off) Serial.println(F("ERR: STALE, send it again"));
+    if (stale) Serial.println(F("ERR: STALE, send it again"));
     else if (fits) handleLine(rxLine);
     else Serial.println(F("ERR: line too long"));
     return;
