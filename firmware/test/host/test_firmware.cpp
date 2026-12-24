@@ -310,6 +310,48 @@ int main()
             CHECK(send("SET 1 1200") == "OK: servo 1 1200\r\n"); // the next line is a new one
         }
 
+    // Half a line that stops for 5 s is dropped: neither its rest nor a line end runs it.
+    // An OFF in it counts, also with its rest only.
+    struct { const char *half, *rest, *reply; int s1, s5; } cuts[] = {
+        {"SET 1 1800", "\n", "ERR: line cut", 1500, 1500}, {"SET 1 18", "00\n", "ERR: line cut", 1500, 1500}, {"SET 1", "SET 5 1800\n", "ERR: line cut", 1500, 1800},
+        {"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "SET 5 1800\n", "ERR: line cut", 1500, 1800}, {"OFF", "\n", "OK: off", 0, 0},
+        {"SET 1 1OFF 5", "SET 1 1800\n", "OK: off", 1800, 0}, {"OF", "F\n", "ERR: line cut", 0, 0}};
+    for (const auto &c : cuts)
+    {
+        send("SET 1 1500");
+        send("SET 5 1500");
+        Serial.in = c.half;
+        run(2);
+        Serial.out.clear();
+        run(5000);
+        CHECK(pulse[0] == 1500 && pulse[4] == 1500 && !printed("ERR"));
+        Serial.in = c.rest;
+        run(5);
+        CHECK(printed(c.reply) && pulses(c.s1, 0, 0, 0, c.s5));
+        CHECK(printed("ERR") == (c.reply[0] == 'E'));
+    }
+    send("OFF");
+    // What is left of an old line does not make the next one old.
+    Serial.in = "SET 1 1";
+    run(2);
+    hostLevel[ESTOP] = LOW;
+    run(5);
+    hostLevel[ESTOP] = HIGH;
+    run(5000);
+    Serial.in = "SET 1 1300\n";
+    run(4);
+    CHECK(pulses(1300, 0, 0, 0, 0));
+    run(6000);
+    CHECK(send("SET 1 1400") == "OK: servo 1 1400\r\n"); // nor does a pause between two lines
+    // One typed slowly counts.
+    for (const char *k : {"SET 1", " 1", "7", "0", "0", "\n"})
+    {
+        run(4900);
+        Serial.in = k;
+        run(2);
+    }
+    CHECK(pulses(1700, 0, 0, 0, 0));
+
     // An OFF counts however old it is. It turns nothing on and clears nothing,
     // and one with more text behind it is an old line like any other.
     send("OFF");
