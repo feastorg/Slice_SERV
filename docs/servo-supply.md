@@ -11,7 +11,8 @@ schematic is `hardware/servo_supply.kicad_sch`; the SPICE check is
 | Bus 12 V | F1 (3 A), D3, U3 (LMR33630), Q3 | 5.1 V, or 6.1 V with JP6 closed; 2 A until measured on the bench (U3 is a 3 A part) |
 | External supply on J7 | F2 (10 A), D4, Q1, Q2, both driven by U5 (LM74800) | 4.8 to 8.4 V; 10 A peak, 7.5 A continuous |
 
-The Nano has its own regulator (U1), so a stalled servo cannot reset it.
+The Nano has its own regulator (U1), so a stalled servo does not reset it as
+long as the bus stays above about 7.4 V.
 
 F2 is run at no more than 75 % of its rating for long loads. Servos draw
 10 A only while they start or stall. A 15 A fuse of the same series fits the
@@ -135,8 +136,10 @@ output, not pull-ups.
 U7 lets go 0.12 to 0.28 s after +5 V is above 2.97 V, so servo power comes on
 that much later at power-up. Releasing or pressing the stop has no such delay.
 A dip below 2.9 V for more than about 10 µs is a stop too: the rail is off until
-the delay has passed. Servos can cause that only on USB alone, a case to avoid
-anyway: with 12 V or an external supply they draw nothing from +5 V.
+the delay has passed. Without USB, a bus dip below about 7.4 V causes it too,
+because U1 then stops: +5 V is under 2.9 V about 2 to 3 ms later (calculated).
+That also cuts an external supply. Servos on the bus supply can cause such a dip
+if the 12 V supply is weak.
 
 R28 (47 kΩ) keeps U7 from pulling down the stop line that all slices share: a
 slice without +5 V loads it with 32 kΩ (R2, and R28 with R1), the others with

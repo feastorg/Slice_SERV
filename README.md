@@ -82,6 +82,9 @@ most), so it stays off while only USB feeds the Slice. USB still puts about 4 V 
 unpowered Loaf: do not plug USB into a Slice there. Unplug it before you switch the Loaf off: other
 Slices may lack this protection.
 
+Without USB, a bus dip below about 7.4 V cuts the servo power from either source, and a load the
+servos hold will drop.
+
 **First power-up:** With this Slice alone on the Loaf and nothing on its outputs: USB in, then
 switch the 12 V on, with an oscilloscope on +5V. The peak stays under 5.5 V. This
 once: normally switch the Loaf on first.
@@ -115,8 +118,8 @@ A6 and A7 are analog inputs only: read them with `analogRead`.
 - Built: not yet built. The silkscreen title reads "BREAD Slice / Servo /
   Controller / SLC_SERV / G3 r1 12-2026".
 - Assembly: solder by hand the Nano (A1), C26, D1, J1 and J2-J7. The other
-  82 parts have JLC numbers. Seven sit on the bottom side: the logic
-  regulator's six and C7, the LED's capacitor.
+  84 parts have JLC numbers. Nine sit on the bottom side: the logic
+  regulator's eight and C7, the LED's capacitor.
 - Assembly: snap the JLC panel's rails off and sand the edge before soldering
   the hand parts; a break-off tab sits partly in front of D1.
 - Tested: no bench records. The servo supply is checked in simulation, with
