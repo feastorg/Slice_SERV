@@ -49,7 +49,10 @@ does not notice.
   moment, because Q2 is on already: up to 11 V on short, thick leads, above
   9.3 V for 7 µs (simulated). The buck stays off as long as the supply is
   there: A7 high with A6 near 0 V shows this state.
-- **Reversed supply:** Q1 and U5 block it. About 1.4 mA flows.
+- **Reversed supply:** Q1 and U5 block it, and about 1.4 mA flows, while the
+  supply's negative is separate from the Loaf's. If they are joined, swapped
+  wires short the supply through the bus ground: Q1, U5 and F2 are all in the +
+  path and do not see it. Only a fuse at the supply's + helps.
 - **Clamp:** D6 starts to conduct at 10.0 to 11.1 V, for servos that push
   current back into the rail. If the buck fails with 12 V on its output, D6
   loads it until F1 opens.

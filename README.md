@@ -39,10 +39,19 @@ Leave JP6 open for servos that are not rated for 6 V. Do not connect a
 2-cell lithium battery (8.4 V) to servos that are not rated for it: the rail
 follows the external supply.
 
-An external supply switches the bus supply off by itself. A reversed one is
-blocked. One above about 9.8 V is cut off, but do not count on that: if 12 V
-is plugged in while the slice runs, the servos see up to 11 V for a few
-microseconds.
+An external supply switches the bus supply off by itself. One above about
+9.8 V is cut off, but do not count on that: if 12 V is plugged in while the
+slice runs, the servos see up to 11 V for a few microseconds.
+
+**A reversed external supply is blocked only while its negative is separate
+from the Loaf's.** If they are joined, by one shared supply or through a laptop
+on the Nano's USB, swapped wires at J7 short the supply through the bus ground,
+and F2 does not see it. Fit a 10 A fuse at the supply's +, and check the
+polarity with a meter.
+
+**Connect J7's − first and remove it last,** with the supply off. With − loose
+and the negatives joined, the servo current, 7.5 A or more, returns through the
+bus ground, which is not made for it.
 
 ## E-stop
 
@@ -152,7 +161,7 @@ an external supply is present.
   second count as lost power too; one or two short ones, as when the source
   changes, are let pass.
 - **Lost 5 V.** The Nano restarts, or reads a stop on D2, with the same result.
-- **USB power.** `rail:` is measured against the Nano's 5 V. On USB alone that can be
+- **USB power.** `rail:` is measured against the Nano's 5 V. On USB power that can be
   4.5 V: the rail then reads about 11 % high, and the 3 V limit is 2.7 V.
 - **Cut pulses.** The sketch lets a pulse end before it stops, because a cut one is a
   position of its own. A reset does cut one, and so does the e-stop's own hardware,
