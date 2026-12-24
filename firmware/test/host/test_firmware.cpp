@@ -214,6 +214,30 @@ int main()
     run(1);
     CHECK(led(0, 25, 0));
 
+    // A stop that ends while bytes are still being dropped does not make the first
+    // line after them an old one.
+    for (int hold = 0; hold < 2; hold++) // the e-stop, then the servo rail
+    {
+        Serial.in = std::string(63, 'x');
+        hostLevel[ESTOP] = hold == 0 ? LOW : HIGH;
+        hostAnalog[A6] = hold == 0 ? 522 : 0;
+        run(200);
+        Serial.in = std::string(63, 'x');
+        run(50);
+        hostLevel[ESTOP] = HIGH;
+        hostAnalog[A6] = 522;
+        for (int i = 0; i < 60; i++) // they still come in when it ends
+        {
+            Serial.in += "SET 1 1500\n";
+            run(1);
+        }
+        run(150);
+        CHECK(none());
+        CHECK(send("SET 2 1500") == "OK: servo 2 1500\r\n");
+        CHECK(pulses(0, 1500, 0, 0, 0));
+        send("OFF");
+    }
+
     // A line that was begun before a stop, or during one, does not run after it,
     // whether the sketch has read it or it still waits in the receive buffer.
     // One begun after the release does.
@@ -263,6 +287,46 @@ int main()
     run(6);
     CHECK(pulses(0, 0, 0, 1500, 0));
 
+    // An OFF counts however old it is. It turns nothing on and clears nothing,
+    // and one with more text behind it is an error.
+    send("OFF");
+    struct { const char *before, *after, *reply; bool stops; } offs[] = {
+        {"OF", "F\n", "OK: off", true}, {"", "OFF\n", "OK: off", true}, {"OFF 5", "\n", "OK: off", true},
+        {" O", "FF 5\n", "OK: off", true}, {"OFF 1", "\n", "OK: off", false},
+        {"OFF ", "SET 1 1500\n", "ERR: SET <1-5>", false}, {"OF", "F 5 5\n", "ERR: SET <1-5>", false},
+        {"OFFSET ", "1 1500\n", "ERR: SET <1-5>", false}, {"SET 1 1500 ", "OFF\n", "ERR: STALE", false},
+        {"OFF                                          ", "\n", "ERR: STALE", false}};
+    for (const auto &l : offs)
+    {
+        CHECK(send("SET 5 1500") == "OK: servo 5 1500\r\n");
+        Serial.out.clear();
+        Serial.in = l.before;
+        run(2);
+        hostAnalog[A6] = 0; // a short dip: servo 5 is still driven
+        run(20);
+        CHECK(pulses(0, 0, 0, 0, 1500));
+        Serial.room = 0;
+        Serial.in += l.after;
+        hostAnalog[A6] = 522;
+        run(1);
+        Serial.room = SERIAL_TX_BUFFER_SIZE - 1;
+        run(2);
+        CHECK(printed(l.reply));
+        CHECK(pulses(0, 0, 0, 0, l.stops ? 0 : 1500));
+        CHECK(!tripped);
+        send("OFF");
+        run(1000);
+    }
+    send("SET 5 1500");
+    hostAnalog[A6] = 0;
+    run(150);
+    Serial.in = "OF";
+    run(2);
+    hostAnalog[A6] = 522;
+    run(2);
+    CHECK(send("F") == "OK: off\r\n");
+    CHECK(none() && tripped); // amber until a SET
+
     // A zero byte does not end a line early.
     send("OFF");
     Serial.out.clear();
@@ -293,6 +357,28 @@ int main()
         run(10);
     }
     CHECK(dips == 3 && none() && printed("ERR: RAIL, pulses off\r\n"));
+    // Any three count, also after earlier ones: the first series starts them
+    // at 0, 900, 1100 and 1300 ms. 1000 ms from a first to a third is let pass.
+    struct { int gap[3]; bool trips; int last; } series[] = {
+        {{900, 200, 200}, true, 3}, {{100, 900, 100}, false, 3}, {{100, 899, 100}, true, 2}};
+    for (const auto &t : series)
+    {
+        CHECK(send("SET 1 1500") == "OK: servo 1 1500\r\n");
+        int at = 0;
+        for (int i = 0; i < 4 && pulse[0]; i++)
+        {
+            hostAnalog[A6] = 0;
+            run(10);
+            hostAnalog[A6] = 522;
+            at = i;
+            if (i < 3)
+                run(t.gap[i] - 10);
+        }
+        CHECK(none() == t.trips);
+        CHECK(at == t.last);
+        run(1); // the rail is back
+        CHECK(send("OFF") == "OK: off\r\n");
+    }
     send("SET 3 1500");
     send("OFF 3");
 
