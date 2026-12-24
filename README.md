@@ -77,6 +77,15 @@ below 3 V in 8 to 9 ms with one servo holding, and within about 60 ms with none
 **Power returns by itself when the stop is released**, and 0.12 to 0.28 s after
 the 5 V comes back. Firmware must hold its pulses until it is told to run again.
 
+The 5 V buck starts at about 7.6 V on the bus (8.1 V at most) and stops at about 6.7 V (7.4 V at
+most), so it stays off while only USB feeds the Slice. USB still puts about 4 V on the bus of an
+unpowered Loaf: do not plug USB into a Slice there. Unplug it before you switch the Loaf off: other
+Slices may lack this protection.
+
+**First power-up:** With this Slice alone on the Loaf and nothing on its outputs: USB in, then
+switch the 12 V on, with an oscilloscope on +5V. The peak stays under 5.5 V. This
+once: normally switch the Loaf on first.
+
 For bench use without a backplane, close JP5 ("BENCH"), and connect 12 V, or
 USB and an external supply. JP5 pulls the e-stop input high through R26
 (10 kΩ), so the slice runs with pin 6 open, and a LOW on pin 6 still stops it.
