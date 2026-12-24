@@ -122,7 +122,9 @@ each; Bourns SRP6060FA-100M fits L2's pads.
 ## Use
 
 Firmware: `firmware/SERV.ino`, a serial sketch for rev B. It does not answer
-on the slot I2C bus yet. Build it with `pio run` in `firmware/`;
+on the slot I2C bus yet, so a Loaf's controller cannot reach it: commands come over
+the Nano's USB only. There is no link timeout. If the computer or its cable fails, the
+servos hold their last positions until the e-stop. Build it with `pio run` in `firmware/`;
 `make -C test/host` there runs its host tests, after `pio pkg install`. It has
 not run on a board.
 
