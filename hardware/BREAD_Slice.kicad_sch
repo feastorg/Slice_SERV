@@ -2479,7 +2479,7 @@
 		)
 		(uuid "f2c15c7c-1054-536e-9371-87ffb38a02e6")
 	)
-	(text "High = run. Low, open, unplugged or no +5 V: ESTOP_OK is low, both servo supplies are off,\nthe rail is emptied and the servo signals are released.\nPower comes back by itself when the stop is released; firmware must hold its pulses until told to run.\nJP5 (BENCH) pulls the input high for use without a backplane. Open in a Loaf. With JP5 closed, connect 12 V,\nor USB and an external supply. External alone: the servo rail can come on with the Nano dead. USB alone: it can start the servo buck."
+	(text "High = run. Low, open, unplugged or no +5 V: ESTOP_OK is low, both servo supplies are off,\nthe rail is emptied and the servo signals are released.\nPower comes back by itself when the stop is released; firmware must hold its pulses until told to run.\nJP5 (BENCH) pulls the input high through R26, for use without a backplane. A LOW on the bus still stops. Open in a Loaf. With JP5 closed,\nconnect 12 V, or USB and an external supply. External alone: the servo rail can come on with the Nano dead. USB alone: it can start the servo buck."
 		(exclude_from_sim no)
 		(at 81.28 118.11 0)
 		(effects
@@ -6615,7 +6615,7 @@
 	)
 	(symbol
 		(lib_id "power:+5V")
-		(at 114.3 66.04 0)
+		(at 114.3 58.42 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -6625,7 +6625,7 @@
 		(dnp no)
 		(uuid "847fd974-91c3-5678-98f8-2bf183b5e76f")
 		(property "Reference" "#PWR106"
-			(at 114.3 66.04 0)
+			(at 114.3 58.42 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6636,7 +6636,7 @@
 			)
 		)
 		(property "Value" "+5V"
-			(at 114.3 62.484 0)
+			(at 114.3 54.864 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -6646,7 +6646,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 114.3 66.04 0)
+			(at 114.3 58.42 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6657,7 +6657,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 114.3 66.04 0)
+			(at 114.3 58.42 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6668,7 +6668,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 114.3 66.04 0)
+			(at 114.3 58.42 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8179,6 +8179,109 @@
 			(project "BREAD_Slice"
 				(path "/66043bca-a260-4915-9fce-8a51d324c687"
 					(reference "R24")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 114.3 62.23 180)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "f19af823-0036-5233-b883-a859c3061942")
+		(property "Reference" "R26"
+			(at 116.84 60.96 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(property "Value" "10k"
+			(at 116.84 63.5 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder"
+			(at 114.3 62.23 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 114.3 62.23 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Lets a LOW on the bus win over JP5"
+			(at 114.3 62.23 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "MPN" "0805W8F1002T5E"
+			(at 114.3 62.23 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C17414"
+			(at 114.3 62.23 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "eb9c2e26-e203-5af6-8c54-6a2283ad6db1")
+		)
+		(pin "2"
+			(uuid "d7523613-f896-515e-b0bc-11400bbe2977")
+		)
+		(instances
+			(project "BREAD_Slice"
+				(path "/66043bca-a260-4915-9fce-8a51d324c687"
+					(reference "R26")
 					(unit 1)
 				)
 			)

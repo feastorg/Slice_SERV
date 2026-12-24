@@ -69,14 +69,28 @@ open, unplugged or no +5 V all mean stop:
 
 | Rail falls from 8.4 V to 3 V | Time |
 | --- | --- |
-| nothing connected, with or without +5 V | 52 ms |
+| nothing connected, with or without +5 V | 52 ms, or 60 ms if the buck ran before |
 | one servo holding, 0.3 A | 8 ms |
 
-JP5 (BENCH) overrides the stop for use without a backplane. It needs 12 V, or
-USB and an external supply. With an external supply alone, R13 and D5 leak the
-+5 V net up to about 2 V; U2 already works at 1.65 V, so the servo rail comes
-on while the Nano is dead. With USB alone, about 4 V reaches +12 V through U1
-and can start the servo buck.
+JP5 (BENCH) is for use without a backplane. It pulls U2's input to +5 V
+through R26 (10 kΩ), against R1 (1 kΩ) to pin 6 and R2 (100 kΩ) to GND:
+
+| JP5 | Pin 6 | U2's input at +5 V | Slice |
+| --- | --- | --- | --- |
+| closed | LOW, 0 V | 0.45 V | stop |
+| closed | LOW, 0.4 V, a transistor | 0.81 V | stop |
+| closed | open | 4.5 V | run |
+| open | open | 0 V | stop |
+
+U2 (Diodes 74LVC1G17) reads LOW for sure below 1.3 V and HIGH above 3.1 V, so
+a LOW of up to 0.9 V at pin 6 stops the slice, from a Loaf, a controller or
+another slice. JP5 then feeds 0.45 mA into the line. Closed in a Loaf, it
+would hold an open line high for every slice on it.
+
+Bench use needs 12 V, or USB and an external supply. With an external supply
+alone, R13 and D5 leak the +5 V net up to about 2 V; U2 already works at
+1.65 V, so the servo rail comes on while the Nano is dead. With USB alone,
+about 4 V reaches +12 V through U1 and can start the servo buck.
 
 Power returns by itself when the stop is released, at 2.5 V/ms. Firmware must
 hold its pulses until it is told to run again.
@@ -141,11 +155,12 @@ rated 10 A in 0.6 ms. Neither part is stressed. The spark is at the terminal.
 ## The simulation
 
 `python3 hardware/sim/check.py` (needs `kicad-cli` and `ngspice` on PATH)
-compares the bench with the schematic, then runs 16 cases: external start,
+compares the bench with the schematic, then runs 20 cases: external start,
 buck start, power-up with the external supply first, stop with and without
 load, loss of +5 V, three hot-plugs, overvoltage, a weak supply, a supply that
-drops to 0 V, an opened lead, a reversed supply, the 6.1 V setting, and JP5
-closed with only an external supply.
+drops to 0 V, an opened lead, a reversed supply, the 6.1 V setting, an
+open pin 6, and JP5 closed with pin 6 LOW, going LOW, open, and with only an
+external supply.
 
 The LM74800 and the parts are simplified from their datasheets, since TI's
 LM74800 model is encrypted. The buck is an averaged model: soft start, 3.5 A

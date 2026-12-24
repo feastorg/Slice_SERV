@@ -8027,7 +8027,7 @@
 			)
 		)
 	)
-	(text "D6 starts to clamp at 10.0 to 11.1 V: a servo that is driven or braked pushes current back into the rail.\nWhile running, Q8 holds Q7 off. Stopped or without +5 V, R25 turns Q7 on from the rail itself and R17 empties it:\nbelow 3 V in about 52 ms with nothing connected. Q7 lets go at about 2 V, up to 2.6 V.\nR17 can stay across 8.4 V for ever (0.7 W).\nRAIL_SNS is half the rail voltage."
+	(text "D6 starts to clamp at 10.0 to 11.1 V: a servo that is driven or braked pushes current back into the rail.\nWhile running, Q8 holds Q7 off. Stopped or without +5 V, R25 turns Q7 on from the rail itself and R17 empties it:\nbelow 3 V within about 60 ms with nothing connected. Q7 lets go at about 2 V, up to 2.6 V.\nR17 can stay across 8.4 V for ever (0.7 W).\nRAIL_SNS is half the rail voltage."
 		(exclude_from_sim no)
 		(at 246.38 104.14 0)
 		(effects

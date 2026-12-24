@@ -49,17 +49,19 @@ microseconds.
 While the bus E-stop is low, open or unplugged, or the slice has no 5 V, both
 servo supplies are off, the rail is discharged and the signal lines are
 released. Servos go limp: a load they hold up will drop. The rail falls below
-3 V in about 8 ms with one servo holding, and in about 52 ms with none
+3 V in about 8 ms with one servo holding, and within about 60 ms with none
 (simulated).
 
 **Power returns by itself when the stop is released.** Firmware must hold its
 pulses until it is told to run again.
 
 For bench use without a backplane, close JP5 ("BENCH"), and connect 12 V, or
-USB and an external supply. With an external supply alone, the servo rail can
+USB and an external supply. JP5 pulls the e-stop input high through R26
+(10 kΩ), so the slice runs with pin 6 open, and a LOW on pin 6 still stops it. With an external supply alone, the servo rail can
 come on while the Nano is dead. With USB alone, about 4 V reaches the +12V net
 through U1 and can start the servo buck from the USB port. Open JP5 before the
-slice goes into a Loaf.
+slice goes into a Loaf: closed, it also pulls the shared stop line high, so an
+open line no longer stops any slice on it.
 
 ## Nano pin map
 
