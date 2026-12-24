@@ -106,6 +106,7 @@ void printOk(const __FlashStringHelper *what, long n, long a) {
 }
 
 uint8_t offSeen = 0; // of "OFF 1" at the end of what was read: 3 is OFF, 4 the space, 5 the servo
+uint8_t offs = 0; // how many OFFs stand in this line
 
 // Follows every byte of the lines. At the end of one that ends in OFF or OFF <n> it
 // stops those pulses, whatever is before it, and returns true: refused behind a cut
@@ -117,14 +118,17 @@ bool takeOff(char c) {
   if (c == '\n') {
     const uint8_t was = offSeen;
     offSeen = 0;
+    // Two are two lines without the line end between them: all servos.
+    const bool two = offs >= 2;
+    offs = 0;
     if (was < 3) return false;
-    if (was == 5) stopPulses(i);
+    if (was == 5 && !two) stopPulses(i);
     else stopAll();
     Serial.println(F("OK: off"));
     return true;
   }
   if (c == 'O') offSeen = 1;
-  else if (c == 'F' && (offSeen == 1 || offSeen == 2)) offSeen++;
+  else if (c == 'F' && (offSeen == 1 || offSeen == 2)) offs += ++offSeen == 3 && offs < 2;
   else if (c == ' ' && offSeen >= 3) offSeen = max(offSeen, 4);
   else if (c >= '1' && c < '1' + SERVOS && offSeen == 4) {
     offSeen = 5;
@@ -209,6 +213,7 @@ void pollOverrun() {
     if (Serial.available() < SERIAL_RX_BUFFER_SIZE - 1) return;
     rxOverrun = true;
     rxLen = 0;
+    offs = 0;
     rxStale = false;
     tripped = true;
     stopAll();
@@ -226,24 +231,27 @@ void pollOverrun() {
 }
 
 // Half a line would wait for ever: its rest, or just a line end, would run it hours
-// later. Only an OFF at its end counts, and half an OFF with its rest.
-bool dropCut() {
+// later. So it is dropped once it has waited for RX_LINE_MS, also if nothing more comes.
+// Only an OFF at its end counts, and half an OFF with its rest. n is how many bytes wait:
+// asked again, a byte that came in between would be read without this check.
+bool dropCut(int n) {
   static unsigned long lastByte = 0;
-  if (!Serial.available()) return false;
-  const bool cut = rxLen && millis() - lastByte >= RX_LINE_MS;
-  lastByte = millis();
+  const bool cut = !n && rxLen && millis() - lastByte >= RX_LINE_MS;
+  if (n || cut) lastByte = millis();
   if (!cut) return false;
   rxLen = 0;
   rxStale = false;
   if (offSeen >= 3) takeOff('\n');
   else Serial.println(F("ERR: line cut, send it again"));
+  offs = 0;
   return true;
 }
 
 // At most one line per loop pass.
 void pollSerial() {
-  if (dropCut()) return;
-  while (Serial.available()) {
+  int n = Serial.available();
+  if (dropCut(n)) return;
+  while (n--) {
     const char c = Serial.read();
     if (rxOld) {
       rxOld--;

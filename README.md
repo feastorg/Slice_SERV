@@ -185,9 +185,10 @@ an external supply is present.
   came back. Only an `OFF` always counts, however old it is, and at the end of any
   line, also behind half a line that was cut: `SET 1 15OFF` stops all pulses. With
   anything but spaces behind it, it is no `OFF`.
-- **Cut lines.** A line that stops for 5 s before its end is dropped, and the next byte
-  answers `ERR: line cut, send it again`, so half a `SET` cannot move a servo later. An
-  `OFF` that waits like that counts when the next byte comes.
+- **Cut lines.** A line that stops for 5 s before its end is dropped then, with the
+  answer `ERR: line cut, send it again`, so half a `SET` cannot move a servo later. An
+  `OFF` that waits like that counts then. Two `OFF`s in one line, as when the line end
+  between `OFF 1` and `OFF 2` was lost, stop all pulses.
 - **Lost servo power.** When the rail stays under 3 V for 0.1 s, for example
   because the 12 V is gone while USB keeps the Nano running, the sketch stops all
   pulses and prints `ERR: RAIL, pulses off`. The status LED is amber until the

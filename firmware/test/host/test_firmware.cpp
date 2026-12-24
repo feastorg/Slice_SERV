@@ -1,7 +1,9 @@
 // No pulses without a command: at power-up, during a stop, after it, and after
 // lost servo power or serial bytes. Also the position limits, the pins and the watchdog.
+#include <vector> // before the macros of Arduino.h
 #include <Arduino.h>
 #include "check.h"
+#include "late_byte.h"
 #include "../../SERV.ino"
 
 static const int ESTOP = 2;
@@ -301,14 +303,39 @@ int main()
             send("SET 5 1500");
             Serial.in = cut;
             run(2);
-            const bool off = e.s1 == 0 || e.s5 == 0;
+            const bool off = e.s1 == 0 || e.s5 == 0, two = off && cut.find("OFF") != std::string::npos; // two are for all
             Serial.out.clear();
             Serial.in += e.off + "\n";
             run(2);
-            CHECK(printed(off ? "OK: off\r\n" : "ERR: ") && printed("OK") == off && pulses(e.s1, 0, 0, 0, e.s5));
+            CHECK(printed(off ? "OK: off\r\n" : "ERR: ") && printed("OK") == off && pulses(two ? 0 : e.s1, 0, 0, 0, two ? 0 : e.s5));
             CHECK(send("").empty());
             CHECK(send("SET 1 1200") == "OK: servo 1 1200\r\n"); // the next line is a new one
         }
+
+    // Two OFFs in a line are two lines without the line end between them, so all servos
+    // stop. The count starts again with each line.
+    for (const char *line : {"OFFOFF 1", "OFF OFF 1", "OFF 2OFF 1", "OFF 1 OFF 5", "OFF 5 1500OFF 1", "off 3off 3", "OFFOFFOFF 2"})
+    {
+        const auto both = [] {
+            send("SET 1 1500");
+            send("SET 5 1500");
+        };
+        both();
+        CHECK(send(line) == "OK: off\r\n" && none());
+        both();
+        CHECK(send("OFF 1") == "OK: off\r\n" && pulses(0, 0, 0, 0, 1500));
+        CHECK(refused("OFF 1 x")); // and not counted against the next line
+        CHECK(send("OFF 1") == "OK: off\r\n" && pulses(0, 0, 0, 0, 1500));
+        Serial.in = "OFF 1 x";
+        run(5100); // dropped
+        CHECK(send("OFF 1") == "OK: off\r\n" && pulses(0, 0, 0, 0, 1500));
+        Serial.in = "OFF 1 x";
+        run(2);
+        Serial.in = std::string(63, 'x');
+        run(150);
+        both();
+        CHECK(send("OFF 1") == "OK: off\r\n" && pulses(0, 0, 0, 0, 1500));
+    }
 
     // Half a line that stops for 5 s is dropped: neither its rest nor a line end runs it.
     // An OFF in it counts, also with its rest only.
@@ -323,8 +350,12 @@ int main()
         Serial.in = c.half;
         run(2);
         Serial.out.clear();
-        run(5000);
+        run(4900);
         CHECK(pulse[0] == 1500 && pulse[4] == 1500 && !printed("ERR"));
+        run(200);
+        CHECK(printed(c.reply)); // with nothing behind it
+        if (strstr(c.half, "OFF"))
+            CHECK(!pulse[4]);
         Serial.in = c.rest;
         run(5);
         CHECK(printed(c.reply) && pulses(c.s1, 0, 0, 0, c.s5));
@@ -351,6 +382,18 @@ int main()
         run(2);
     }
     CHECK(pulses(1700, 0, 0, 0, 0));
+    // A byte that is there when the 5 s end, but waits behind a reply, is not late.
+    Serial.in = "SET 1 160";
+    run(2);
+    Serial.room = 0;
+    run(4990);
+    Serial.in = "0\n";
+    run(100);
+    Serial.room = SERIAL_TX_BUFFER_SIZE - 1;
+    run(2);
+    CHECK(pulses(1600, 0, 0, 0, 0));
+    lateByte::test(run, [] { return pulse[0] == 1500; }, "SET 1 150", "0\n", "SET 1 1500\n", "SET 1 1OFF");
+    lateByte::cuts(run, [] { return std::vector<int>(pulse, pulse + SERVOS); }, {"SET 1 1500", "SET 5 2000", " SET  3  1000 "});
 
     // An OFF counts however old it is. It turns nothing on and clears nothing,
     // and one with more text behind it is an old line like any other.
