@@ -1,56 +1,294 @@
-/*
- * Currently intended for testing. Code wipes each servo through 180 degrees and back
- */
-
+// Slice_SERV rev B: pulses for five hobby servos.
+//
+// Nothing is sent until a command. Serial, 115200 baud, one command per line:
+//   SET <1-5> <us>            hold a servo at this pulse width
+//   LIMIT <1-5> <min> <max>   its allowed range, inside 500-2500; servo off
+//   OFF [1-5]                 stop the pulses of one servo, or of all
+// Every second it prints the state: the pulse widths (0 = no pulses), the
+// servo rail in volts and whether an external supply is present:
+//   ST estop:0 us:1500,0,0,0,0 rail:5.10 ext:0
 #include <Servo.h>
+#include <avr/wdt.h>
+#include <bread_slice_core.h>
+#include <bsc_status_led.h>
 
-#define serv1Pin 5
-#define serv2Pin 6
-#define serv3Pin 9
-#define serv4Pin 10
-#define serv5Pin 11
+const uint8_t SERVOS = 5;
+const uint8_t SERVO_PIN[SERVOS] = {6, 7, 8, 9, 10};
+const uint8_t ESTOP_PIN = 2; // U2's buffered e-stop, LOW = stop
+const uint8_t RAIL_PIN = A6; // the servo rail, halved
+const uint8_t EXT_PIN = A7;  // about 5 V while an external supply is present
 
-Servo servo1;
-Servo servo2;
-Servo servo3;
-Servo servo4;
-Servo servo5;
+const int US_MIN = 500, US_MAX = 2500; // the widest LIMIT takes
+const unsigned long PRINT_MS = 1000;
+const unsigned long RX_IDLE_MS = 100;
+// Under 3 V the servos have no power. A change of source takes the rail down
+// for about 20 ms, which does not count.
+const int RAIL_MIN = 307; // 3 V / 2 in ADC counts
+const unsigned long RAIL_MS = 100;
+const uint8_t RAIL_DIPS = 3; // this many dips within a second do count
+
+Servo servo[SERVOS];
+int pulse[SERVOS]; // us, 0 = no pulses
+int lowest[SERVOS] = {1000, 1000, 1000, 1000, 1000};
+int highest[SERVOS] = {2000, 2000, 2000, 2000, 2000};
+
+// No internal pull-up: it would hold an open line at run
+bsc::EStop estop(ESTOP_PIN, bsc::EStop::NoPullUp);
+bsc::StatusLed statusLed; // D1 on D5
+bool tripped = false;     // pulses stopped by lost power or input, until a SET
+
+void drive(uint8_t i, int us) {
+  noInterrupts(); // so that no pulse goes out between the two
+  if (!servo[i].attached()) servo[i].attach(SERVO_PIN[i], US_MIN, US_MAX);
+  servo[i].writeMicroseconds(us);
+  interrupts();
+  pulse[i] = us;
+}
+
+// Lets a pulse end first: cut short it is a position of its own, and detach()
+// alone would leave the pin HIGH. A pulse is 2.5 ms at most.
+void stopPulses(uint8_t i) {
+  while (pulse[i]) {
+    noInterrupts();
+    if (digitalRead(SERVO_PIN[i]) == LOW) {
+      servo[i].detach();
+      pulse[i] = 0;
+    }
+    interrupts();
+  }
+}
+
+void stopAll() {
+  for (uint8_t i = 0; i < SERVOS; i++) stopPulses(i);
+}
+
+// U5, the buck and U6 have already cut the servos' power and signals. They come
+// back by themselves on release, so the pulses stay off until a new SET.
+void onEstop(bsc::EStop::Event e) {
+  if (e == bsc::EStop::Pressed) stopAll();
+}
+
+bool railOn() { return analogRead(RAIL_PIN) >= RAIL_MIN; }
+
+// Servo power can fail while USB keeps the Nano running. Pulses that went on
+// would throw the servos to their positions when it returns.
+void pollRail(bool on) {
+  static unsigned long lastOn = 0, firstDip = 0;
+  static uint8_t dips = 0;
+  static bool wasOn = true;
+  bool any = false;
+  for (uint8_t i = 0; i < SERVOS; i++) any |= pulse[i] > 0;
+  if (!any) dips = 0;
+  if (any && wasOn && !on) {
+    if (!dips || millis() - firstDip >= 1000) {
+      firstDip = millis();
+      dips = 0;
+    }
+    dips++;
+  }
+  wasOn = on;
+  if (!any || on) {
+    lastOn = millis();
+  } else if (dips >= RAIL_DIPS || millis() - lastOn >= RAIL_MS) {
+    tripped = true;
+    stopAll();
+    Serial.println(F("ERR: RAIL, pulses off"));
+  }
+}
+
+void printOk(const __FlashStringHelper *what, long n, long a) {
+  Serial.print(F("OK: "));
+  Serial.print(what);
+  Serial.print(n);
+  Serial.print(' ');
+  Serial.print(a);
+}
+
+void handleLine(char *line) {
+  char *arg[4];
+  uint8_t n = 0;
+  for (char *t = strtok(line, " "); t; t = strtok(nullptr, " ")) {
+    if (n == 4) {
+      Serial.println(F("ERR: too many arguments"));
+      return;
+    }
+    arg[n++] = t;
+  }
+  if (!n) return;
+
+  long s = 0, a, b;
+  if (n == 1 || bsc::parseLong(arg[1], 1, SERVOS, &s)) {
+    const uint8_t i = s - 1;
+    if (n == 3 && !strcmp(arg[0], "SET") && bsc::parseLong(arg[2], US_MIN, US_MAX, &a)) {
+      if (estop.asserted()) {
+        Serial.println(F("ERR: ESTOP"));
+      } else if (!railOn()) {
+        Serial.println(F("ERR: RAIL"));
+      } else if (a < lowest[i] || a > highest[i]) {
+        Serial.println(F("ERR: outside LIMIT"));
+      } else {
+        drive(i, a);
+        tripped = false;
+        printOk(F("servo "), s, a);
+        Serial.println();
+      }
+      return;
+    }
+    if (n == 4 && !strcmp(arg[0], "LIMIT") && bsc::parseLong(arg[2], US_MIN, US_MAX, &a) &&
+        bsc::parseLong(arg[3], a, US_MAX, &b)) {
+      if (pulse[i]) {
+        Serial.println(F("ERR: OFF first"));
+      } else {
+        lowest[i] = a;
+        highest[i] = b;
+        printOk(F("limit "), s, a);
+        Serial.print(' ');
+        Serial.println(b);
+      }
+      return;
+    }
+    if (n <= 2 && !strcmp(arg[0], "OFF")) {
+      if (n == 1) stopAll();
+      else stopPulses(i);
+      Serial.println(F("OK: off"));
+      return;
+    }
+  }
+  Serial.println(F("ERR: SET <1-5> <us> | LIMIT <1-5> <min> <max> | OFF [1-5]"));
+}
+
+char rxLine[24];
+uint8_t rxLen = 0;      // stops at sizeof rxLine, which marks a line too long
+bool rxOverrun = false; // dropping input until the line is idle
+uint8_t rxOld = 0;      // unread bytes from before the end of the last stop
+bool rxStale = false;   // the line in hand has a byte from before it
+
+// A line begun before a stop, or while it lasted, must not run after it: only a
+// new command may move a servo. No power on the rail counts as a stop here.
+void pollStale(bool held) {
+  static bool wasHeld = false;
+  if (wasHeld && !held) {
+    rxOld = Serial.available();
+    rxStale = rxLen > 0;
+  }
+  wasHeld = held;
+}
+
+// A full receive buffer may have lost bytes, and what is left can join up into
+// a command that was never sent, such as another position. So nothing from
+// before the line has been idle for RX_IDLE_MS is used. The lost bytes may have
+// been an OFF, so the pulses stop. The core gives no sign of a loss, but the
+// buffer stays full until it is read, so this runs every pass, whatever else
+// holds commands back.
+void pollOverrun() {
+  static unsigned long lastRx = 0;
+  if (!rxOverrun) {
+    if (Serial.available() < SERIAL_RX_BUFFER_SIZE - 1) return;
+    rxOverrun = true;
+    rxLen = 0;
+    rxOld = 0;
+    rxStale = false;
+    tripped = true;
+    stopAll();
+    Serial.println(F("ERR: OVERRUN, pulses off"));
+    lastRx = millis();
+  }
+  while (Serial.available()) {
+    Serial.read();
+    lastRx = millis();
+  }
+  if (millis() - lastRx >= RX_IDLE_MS) rxOverrun = false;
+}
+
+// At most one line per loop pass.
+void pollSerial() {
+  while (Serial.available()) {
+    const char c = Serial.read();
+    if (rxOld) {
+      rxOld--;
+      rxStale = true;
+    }
+    if (c == '\r') continue;
+    if (c == '\0') rxLen = sizeof rxLine; // it would end the line early
+    if (c != '\n') {
+      if (rxLen < sizeof rxLine) rxLine[rxLen++] = c;
+      continue;
+    }
+    const bool fits = rxLen < sizeof rxLine, stale = rxStale && rxLen;
+    if (fits) rxLine[rxLen] = '\0';
+    rxLen = 0;
+    rxStale = false;
+    if (stale) Serial.println(F("ERR: STALE, send it again"));
+    else if (fits) handleLine(rxLine);
+    else Serial.println(F("ERR: line too long"));
+    return;
+  }
+}
+
+// At most 57 characters, so it fits the empty transmit buffer.
+void printState() {
+  Serial.print(F("ST estop:"));
+  Serial.print(estop.asserted() ? 1 : 0);
+  Serial.print(F(" us:"));
+  for (uint8_t i = 0; i < SERVOS; i++) {
+    if (i) Serial.print(',');
+    Serial.print(pulse[i]);
+  }
+  Serial.print(F(" rail:"));
+  Serial.print(analogRead(RAIL_PIN) * (2 * 5.0 / 1023), 2);
+  Serial.print(F(" ext:"));
+  Serial.println(analogRead(EXT_PIN) > 511 ? 1 : 0);
+}
+
+// What reset the Nano, from the flags in MCUSR. optiboot clears them before the
+// sketch starts, so behind it this is usually "unknown".
+const __FlashStringHelper *resetCause(uint8_t flags) {
+  if (flags & _BV(WDRF)) return F("watchdog");
+  if (flags & _BV(PORF)) return F("power-on");
+  if (flags & _BV(BORF)) return F("brown-out");
+  if (flags & _BV(EXTRF)) return F("reset pin");
+  return F("unknown");
+}
 
 void setup() {
-  // put your setup code here, to run once:
-
-  servo1.attach(serv1Pin);
-  servo2.attach(serv2Pin);
-  servo3.attach(serv3Pin);
-  servo4.attach(serv4Pin);
-  servo5.attach(serv5Pin);
-  
-  servo1.write(0);
-  servo2.write(0);
-  servo3.write(0);
-  servo4.write(0);
-  servo5.write(0);
-  
-  delay(500);
+  // The flag of a watchdog reset keeps the watchdog on, at 16 ms, whatever
+  // wdt_disable() does. Without a bootloader nothing else clears it.
+  const uint8_t resetFlags = MCUSR;
+  MCUSR = 0;
+  wdt_disable();
+  for (uint8_t i = 0; i < SERVOS; i++) {
+    digitalWrite(SERVO_PIN[i], LOW);
+    pinMode(SERVO_PIN[i], OUTPUT);
+  }
+  estop.begin();
+  statusLed.begin();
+  statusLed.set(bsc::StatusLed::Boot);
+  Serial.begin(115200);
+  bsc::bootWait(estop, 1000, onEstop);
+  // On a line of its own even if a reset cut one short, and with what a reset
+  // loses, so a controller can tell that one happened
+  Serial.print(F("\r\nSERV ready. Reset: "));
+  Serial.print(resetCause(resetFlags));
+  Serial.println(F(". No pulses, limits 1000-2000"));
+  wdt_enable(WDTO_250MS);
 }
 
 void loop() {
-  // put your main code here, to run repeatedly:
+  wdt_reset();
+  onEstop(estop.poll(millis()));
+  const bool power = railOn();
+  pollRail(power);
+  pollStale(estop.asserted() || !power);
+  pollOverrun();
+  statusLed.set(bsc::StatusLed::stateFor(estop.asserted(), tripped));
 
-  for(int i=0; i<=180; i++){
-    servo1.write(i);
-    servo2.write(i);
-    servo3.write(i);
-    servo4.write(i);
-    servo5.write(i);
-    delay(5);
-  }
-  for(int i=180; i>=0; i--){
-    servo1.write(i);
-    servo2.write(i);
-    servo3.write(i);
-    servo4.write(i);
-    servo5.write(i);
-    delay(5);
+  // One line per pass, once the last has gone out, so printing never waits.
+  if (Serial.availableForWrite() < SERIAL_TX_BUFFER_SIZE - 1) return;
+  static unsigned long lastPrint = 0;
+  if (millis() - lastPrint >= PRINT_MS) {
+    lastPrint = millis();
+    printState();
+  } else if (!rxOverrun) {
+    pollSerial();
   }
 }

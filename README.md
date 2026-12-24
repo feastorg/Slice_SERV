@@ -112,12 +112,65 @@ each; Bourns SRP6060FA-100M fits L2's pads.
 
 ## Use
 
-Firmware: `firmware/SERV.ino` in this repo is for the first board revision and
-does not match this one: it uses D5, D6, D9, D10 and D11, and it does not read
-the e-stop. Firmware for this board reads the e-stop (D2) with no internal
-pull-up, as
-[Slice firmware](https://github.com/feastorg/bread-infra/blob/main/spec/slice/firmware.md#e-stop-input)
-requires of a G3 board.
+Firmware: `firmware/SERV.ino`, a serial sketch for rev B. It does not answer
+on the slot I2C bus yet. Build it with `pio run` in `firmware/`;
+`make -C test/host` there runs its host tests, after `pio pkg install`. It has
+not run on a board.
+
+**Nothing moves at power-up.** The sketch sends no pulses until a command asks
+for them. The servo rail does come on by itself, and some servos twitch when
+they get power; the sketch cannot prevent that. A servo's first command moves
+it at full speed from wherever it stands.
+
+Serial at 115200 baud, one command per line:
+
+| Command | Does |
+| --- | --- |
+| `SET <1-5> <us>` | Holds a servo at this pulse width, in microseconds. Refused outside its limits. |
+| `LIMIT <1-5> <min> <max>` | Sets a servo's limits, inside 500-2500. Send `OFF` for that servo first. |
+| `OFF` or `OFF <1-5>` | Stops the pulses of all servos, or of one. The rail stays on: analog servos go limp, many digital ones hold. |
+
+The limits are 1000-2000 µs after every reset, a quarter turn on most servos.
+Widen them only as far as your servo and what it drives can go: a servo pushed
+against its end stop draws its stall current.
+
+Every second it prints, for example, `ST estop:0 us:1500,0,0,0,0 rail:5.10 ext:0`:
+the pulse widths (0 means no pulses), the servo rail in volts, and `ext:1` while
+an external supply is present.
+
+- **E-stop.** The sketch reads D2 with no internal pull-up. While it is LOW there
+  are no pulses, `SET` answers `ERR: ESTOP`, and the status LED is red. After
+  release the rail comes back by itself, but a servo gets no pulses until its
+  own new `SET`. A line begun before the release does not count: it answers
+  `ERR: STALE, send it again`. The same goes for one begun before the servo power
+  came back.
+- **Lost servo power.** When the rail stays under 3 V for 0.1 s, for example
+  because the 12 V is gone while USB keeps the Nano running, the sketch stops all
+  pulses and prints `ERR: RAIL, pulses off`. The status LED is amber until the
+  next `SET`. `SET` answers `ERR: RAIL` while there is no servo power. When it
+  returns, a servo gets no pulses until its own new `SET`. Three dips within a
+  second count as lost power too; one or two short ones, as when the source
+  changes, are let pass.
+- **Lost 5 V.** The Nano restarts, or reads a stop on D2, with the same result.
+- **USB power.** `rail:` is measured against the Nano's 5 V. On USB alone that can be
+  4.5 V: the rail then reads about 11 % high, and the 3 V limit is 2.7 V.
+- **Cut pulses.** The sketch lets a pulse end before it stops, because a cut one is a
+  position of its own. A reset does cut one, and so does the e-stop's own hardware,
+  which switches the signals and the servo rail off at once.
+- **Lost serial bytes.** Wait for each reply before the next command: the receive
+  buffer holds 63 bytes. When it has been full, the sketch stops all pulses,
+  prints `ERR: OVERRUN, pulses off`, and drops everything it receives until the
+  line has been idle for 100 ms, because the lost bytes may have been an `OFF`
+  and what is left can join up into a position that was never sent. The status
+  LED is amber until the next `SET`.
+- **Watchdog.** A 250 ms hardware watchdog resets the Nano if the loop hangs. The
+  pulses stop and the limits go back to 1000-2000. A line that starts
+  `SERV ready.` means that the sketch has just started. It also names what reset
+  the Nano, but optiboot hides that from the sketch, and it then usually says
+  `unknown`. Recovery works with the "New Bootloader" (optiboot) and with no
+  bootloader. With the old one (ATmegaBOOT) the Nano may keep resetting before it
+  reaches the sketch, until its power is cycled: I read that in the bootloader's
+  source and have not tested it.
 
 ---
 
