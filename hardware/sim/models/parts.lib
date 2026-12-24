@@ -32,6 +32,25 @@ By z gnd V = V(vcc, gnd) * 0.5 * (1 + tanh((V(x, gnd) - 0.5) / 0.05))
 S2 z y vcc gnd sup
 Ra a gnd 10meg
 .ends
+* TLV809K33 (TI SLVSA03F): RESET is low below 2.93 V (2.87 to 2.99 V) and high 200 ms (120 to 280 ms) after VDD is
+* 40 mV above that; push-pull, 0.4 V at 2 mA. Below 1.1 V TI promises nothing: here RESET then follows VDD, the worst it can do.
+.subckt TLV809K33 gnd rst vdd
+.model drv SW(Ron=100 Roff=100meg Vt=0.5 Vh=0.05)
+.model cmp SW(Ron=1k Roff=100meg Vt=2.95 Vh=0.02)
+Vl vl gnd DC 1
+S1 vl ok vdd gnd cmp
+Rk ok gnd 100k
+.model rst SW(Ron=10 Roff=1g Vt=0.5 Vh=0.05)
+Bn nok gnd V = 1 - V(ok, gnd)
+Et d gnd ok gnd 2
+Rt d t 288.5k
+Ct t gnd 1u
+St t gnd nok gnd rst
+Bh h gnd V = 0.5 * (1 + tanh((V(t, gnd) - 1) / 0.005)) + 0.5 * (1 + tanh((1.1 - V(vdd, gnd)) / 0.01))
+Bl l gnd V = 1 - V(h, gnd)
+Sh vdd rst h gnd drv
+Sl rst gnd l gnd drv
+.ends
 * LMR33630A, AVERAGED (TI SNVSAN3F), pins VIN EN FB GND SW BOOT VCC. SW gives L2 the average current:
 *   FB 1.0 V, soft start 4 ms, on above 1.231 V on EN, off below 1.131 V, output current limit 3.5 A
 *   (the valley limit; the peak adds half the ripple). It only sources current, as the real part does
