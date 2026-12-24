@@ -137,7 +137,7 @@ Serial at 115200 baud, one command per line:
 | --- | --- |
 | `SET <1-5> <us>` | Holds a servo at this pulse width, in microseconds. Refused outside its limits. |
 | `LIMIT <1-5> <min> <max>` | Sets a servo's limits, inside 500-2500. Send `OFF` for that servo first. |
-| `OFF` or `OFF <1-5>` | Stops the pulses of all servos, or of one. The rail stays on: analog servos go limp, many digital ones hold. |
+| `OFF` or `OFF <1-5>` | Stops the pulses of all servos, or of one. If `OK: off` does not come back, send it again. The rail stays on: analog servos go limp, many digital ones hold. |
 
 The limits are 1000-2000 µs after every reset, a quarter turn on most servos.
 Widen them only as far as your servo and what it drives can go: a servo pushed
