@@ -48,7 +48,8 @@ An external supply switches the bus supply off by itself. One above about
 slice runs, the servos see up to 11 V for a few microseconds.
 
 **Use an external supply whose negative is not joined to the Loaf's.** A laptop on the
-Nano's USB can join them too. If they are joined, much of the servo current returns through
+Nano's USB can join them too. Commands come over USB, so check this first: with an earthed
+computer and an earthed supply the negatives are joined. If they are joined, much of the servo current returns through
 the bus ground, also with everything wired correctly, because the board's own ground is a
 better path than most supply leads. By calculation 4.8 of 7.5 A go that way with a lead of
 1 m of AWG18 (21 mΩ). At 10 A one bus pin then carries 3.1 A, over its 3 A. If you must
@@ -62,7 +63,7 @@ and F2 does not see it. Fit a 10 A fuse at the supply's +, and check the
 polarity with a meter.
 
 **Connect J7's − first and remove it last,** with the supply off. With − loose
-and the negatives joined, the servo current, 7.5 A or more, returns through the
+and the negatives joined, the whole servo current returns through the
 bus ground, which is not made for it.
 
 ## E-stop
