@@ -1559,7 +1559,7 @@
 			)
 			(embedded_fonts no)
 		)
-		(symbol "Power_Supervisor:MCP130-xxxFxTO"
+		(symbol "KMLib_IC_Power:TLV803SDBZR_Supply_Supervisor"
 			(exclude_from_sim no)
 			(in_bom yes)
 			(on_board yes)
@@ -1575,7 +1575,7 @@
 					)
 				)
 			)
-			(property "Value" "MCP130-xxxFxTO"
+			(property "Value" "TLV803SDBZR_Supply_Supervisor"
 				(at 8.89 8.89 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -1585,7 +1585,7 @@
 					)
 				)
 			)
-			(property "Footprint" "Package_TO_SOT_THT:TO-92_Inline"
+			(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
 				(at 16.51 -8.89 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -1596,7 +1596,7 @@
 					)
 				)
 			)
-			(property "Datasheet" "http://ww1.microchip.com/downloads/en/DeviceDoc/11184d.pdf"
+			(property "Datasheet" "https://www.ti.com/lit/ds/symlink/tlv803.pdf"
 				(at 0 0 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -1607,7 +1607,7 @@
 					)
 				)
 			)
-			(property "Description" "Microcontroller supervisory circuit with internal 5 kΩ pull-up, TO-92"
+			(property "Description" "Supply supervisor, 2.93 V falling threshold, active-low open-drain reset (needs an external pull-up), 200 ms delay, 1.1 V to 6 V, SOT-23 (DBZ)"
 				(at 0 0 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -1618,7 +1618,7 @@
 					)
 				)
 			)
-			(property "ki_keywords" "supervisory circuit pull-up"
+			(property "ki_keywords" "supervisor reset voltage detector open drain TLV803 TLV803S"
 				(at 0 0 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -1629,7 +1629,7 @@
 					)
 				)
 			)
-			(property "ki_fp_filters" "TO*92*Inline*"
+			(property "ki_fp_filters" "SOT?23*"
 				(at 0 0 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -1640,7 +1640,7 @@
 					)
 				)
 			)
-			(symbol "MCP130-xxxFxTO_0_1"
+			(symbol "TLV803SDBZR_Supply_Supervisor_0_1"
 				(rectangle
 					(start 5.08 7.62)
 					(end -5.08 -7.62)
@@ -1671,11 +1671,11 @@
 					)
 				)
 			)
-			(symbol "MCP130-xxxFxTO_1_1"
+			(symbol "TLV803SDBZR_Supply_Supervisor_1_1"
 				(pin power_in line
 					(at 0 -10.16 90)
 					(length 2.54)
-					(name "VSS"
+					(name "GND"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -1693,7 +1693,7 @@
 				(pin open_collector line
 					(at 7.62 0 180)
 					(length 2.54)
-					(name "~{RST}"
+					(name "~{RESET}"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -8107,7 +8107,7 @@
 		)
 	)
 	(symbol
-		(lib_id "Power_Supervisor:MCP130-xxxFxTO")
+		(lib_id "KMLib_IC_Power:TLV803SDBZR_Supply_Supervisor")
 		(at 119.38 48.26 0)
 		(unit 1)
 		(body_style 1)
