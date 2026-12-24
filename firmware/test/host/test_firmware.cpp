@@ -1,7 +1,9 @@
 // No pulses without a command: at power-up, during a stop, after it, and after
 // lost servo power or serial bytes. Also the position limits, the pins and the watchdog.
+#include <vector> // before the macros of Arduino.h
 #include <Arduino.h>
 #include "check.h"
+#include "late_byte.h"
 #include "../../SERV.ino"
 
 static const int ESTOP = 2;
@@ -287,15 +289,121 @@ int main()
     run(6);
     CHECK(pulses(0, 0, 0, 1500, 0));
 
+    // An OFF counts whatever is before it in its line, a cut one or too much, and a zero
+    // byte does not hide it. With more text behind it, it does nothing.
+    struct { std::string off; int s1, s5; } ends[] = {
+        {"OFF", 0, 0}, {" off \r", 0, 0}, {"OFF 1", 0, 1500}, {"Off  5 ", 1500, 0}, {std::string("OFF\0", 4), 0, 0}, {std::string("OFF 5\0", 6), 1500, 0},
+        {"OFF 6", 1500, 1500}, {"OFF 0", 1500, 1500}, {"OFF1", 1500, 1500}, {"OFF 11", 1500, 1500}, {"OFFF", 1500, 1500}, {"O FF", 1500, 1500}, {"OFF x", 1500, 1500}, {" OF", 1500, 1500}};
+    for (const std::string &cut : {std::string(), std::string("SET 1 15"), std::string("SET 1 1600"), std::string("O"), std::string("OF"), std::string("OFF "),
+                                   std::string("OFF 2"), std::string("SET\0", 4), std::string(23, 'x'), std::string(60, '7')})
+        for (const auto &e : ends)
+        {
+            send("OFF");
+            send("SET 1 1500");
+            send("SET 5 1500");
+            Serial.in = cut;
+            run(2);
+            const bool off = e.s1 == 0 || e.s5 == 0, two = off && cut.find("OFF") != std::string::npos; // two are for all
+            Serial.out.clear();
+            Serial.in += e.off + "\n";
+            run(2);
+            CHECK(printed(off ? "OK: off\r\n" : "ERR: ") && printed("OK") == off && pulses(two ? 0 : e.s1, 0, 0, 0, two ? 0 : e.s5));
+            CHECK(send("").empty());
+            CHECK(send("SET 1 1200") == "OK: servo 1 1200\r\n"); // the next line is a new one
+        }
+
+    // Two OFFs in a line are two lines without the line end between them, so all servos
+    // stop. The count starts again with each line.
+    for (const char *line : {"OFFOFF 1", "OFF OFF 1", "OFF 2OFF 1", "OFF 1 OFF 5", "OFF 5 1500OFF 1", "off 3off 3", "OFFOFFOFF 2"})
+    {
+        const auto both = [] {
+            send("SET 1 1500");
+            send("SET 5 1500");
+        };
+        both();
+        CHECK(send(line) == "OK: off\r\n" && none());
+        both();
+        CHECK(send("OFF 1") == "OK: off\r\n" && pulses(0, 0, 0, 0, 1500));
+        CHECK(refused("OFF 1 x")); // and not counted against the next line
+        CHECK(send("OFF 1") == "OK: off\r\n" && pulses(0, 0, 0, 0, 1500));
+        Serial.in = "OFF 1 x";
+        run(5100); // dropped
+        CHECK(send("OFF 1") == "OK: off\r\n" && pulses(0, 0, 0, 0, 1500));
+        Serial.in = "OFF 1 x";
+        run(2);
+        Serial.in = std::string(63, 'x');
+        run(150);
+        both();
+        CHECK(send("OFF 1") == "OK: off\r\n" && pulses(0, 0, 0, 0, 1500));
+    }
+
+    // Half a line that stops for 5 s is dropped: neither its rest nor a line end runs it.
+    // An OFF in it counts, also with its rest only.
+    struct { const char *half, *rest, *reply; int s1, s5; } cuts[] = {
+        {"SET 1 1800", "\n", "ERR: line cut", 1500, 1500}, {"SET 1 18", "00\n", "ERR: line cut", 1500, 1500}, {"SET 1", "SET 5 1800\n", "ERR: line cut", 1500, 1800},
+        {"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "SET 5 1800\n", "ERR: line cut", 1500, 1800}, {"OFF", "\n", "OK: off", 0, 0},
+        {"SET 1 1OFF 5", "SET 1 1800\n", "OK: off", 1800, 0}, {"OF", "F\n", "ERR: line cut", 0, 0}};
+    for (const auto &c : cuts)
+    {
+        send("SET 1 1500");
+        send("SET 5 1500");
+        Serial.in = c.half;
+        run(2);
+        Serial.out.clear();
+        run(4900);
+        CHECK(pulse[0] == 1500 && pulse[4] == 1500 && !printed("ERR"));
+        run(200);
+        CHECK(printed(c.reply)); // with nothing behind it
+        if (strstr(c.half, "OFF"))
+            CHECK(!pulse[4]);
+        Serial.in = c.rest;
+        run(5);
+        CHECK(printed(c.reply) && pulses(c.s1, 0, 0, 0, c.s5));
+        CHECK(printed("ERR") == (c.reply[0] == 'E'));
+    }
+    send("OFF");
+    // What is left of an old line does not make the next one old.
+    Serial.in = "SET 1 1";
+    run(2);
+    hostLevel[ESTOP] = LOW;
+    run(5);
+    hostLevel[ESTOP] = HIGH;
+    run(5000);
+    Serial.in = "SET 1 1300\n";
+    run(4);
+    CHECK(pulses(1300, 0, 0, 0, 0));
+    run(6000);
+    CHECK(send("SET 1 1400") == "OK: servo 1 1400\r\n"); // nor does a pause between two lines
+    // One typed slowly counts.
+    for (const char *k : {"SET 1", " 1", "7", "0", "0", "\n"})
+    {
+        run(4900);
+        Serial.in = k;
+        run(2);
+    }
+    CHECK(pulses(1700, 0, 0, 0, 0));
+    // A byte that is there when the 5 s end, but waits behind a reply, is not late.
+    Serial.in = "SET 1 160";
+    run(2);
+    Serial.room = 0;
+    run(4990);
+    Serial.in = "0\n";
+    run(100);
+    Serial.room = SERIAL_TX_BUFFER_SIZE - 1;
+    run(2);
+    CHECK(pulses(1600, 0, 0, 0, 0));
+    lateByte::test(run, [] { return pulse[0] == 1500; }, "SET 1 150", "0\n", "SET 1 1500\n", "SET 1 1OFF");
+    lateByte::cuts(run, [] { return std::vector<int>(pulse, pulse + SERVOS); }, {"SET 1 1500", "SET 5 2000", " SET  3  1000 "});
+
     // An OFF counts however old it is. It turns nothing on and clears nothing,
-    // and one with more text behind it is an error.
+    // and one with more text behind it is an old line like any other.
     send("OFF");
     struct { const char *before, *after, *reply; bool stops; } offs[] = {
         {"OF", "F\n", "OK: off", true}, {"", "OFF\n", "OK: off", true}, {"OFF 5", "\n", "OK: off", true},
         {" O", "FF 5\n", "OK: off", true}, {"OFF 1", "\n", "OK: off", false},
-        {"OFF ", "SET 1 1500\n", "ERR: SET <1-5>", false}, {"OF", "F 5 5\n", "ERR: SET <1-5>", false},
-        {"OFFSET ", "1 1500\n", "ERR: SET <1-5>", false}, {"SET 1 1500 ", "OFF\n", "ERR: STALE", false},
-        {"OFF                                          ", "\n", "ERR: STALE", false}};
+        {"OFF ", "SET 1 1500\n", "ERR: STALE", false}, {"OF", "F 5 5\n", "ERR: STALE", false},
+        {"OFFSET ", "1 1500\n", "ERR: STALE", false}, {"SET 1 1500 ", "OFF\n", "OK: off", true},
+        {"OFF                                          ", "\n", "OK: off", true}};
     for (const auto &l : offs)
     {
         CHECK(send("SET 5 1500") == "OK: servo 5 1500\r\n");

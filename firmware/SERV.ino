@@ -21,6 +21,7 @@ const uint8_t EXT_PIN = A7;  // about 5 V while an external supply is present
 const int US_MIN = 500, US_MAX = 2500; // the widest LIMIT takes
 const unsigned long PRINT_MS = 1000;
 const unsigned long RX_IDLE_MS = 100;
+const unsigned long RX_LINE_MS = 5000; // a line that stops for longer is dropped
 // Under 3 V the servos have no power. A change of source takes the rail down
 // for about 20 ms, which does not count.
 const int RAIL_MIN = 307; // 3 V / 2 in ADC counts
@@ -104,6 +105,38 @@ void printOk(const __FlashStringHelper *what, long n, long a) {
   Serial.print(a);
 }
 
+uint8_t offSeen = 0; // of "OFF 1" at the end of what was read: 3 is OFF, 4 the space, 5 the servo
+uint8_t offs = 0; // how many OFFs stand in this line
+
+// Follows every byte of the lines. At the end of one that ends in OFF or OFF <n> it
+// stops those pulses, whatever is before it, and returns true: refused behind a cut
+// line, it would leave a servo driven.
+bool takeOff(char c) {
+  static uint8_t i;
+  if (c == '\r' || c == '\0') return false;
+  c = toupper(c);
+  if (c == '\n') {
+    const uint8_t was = offSeen;
+    offSeen = 0;
+    // Two are two lines without the line end between them: all servos.
+    const bool two = offs >= 2;
+    offs = 0;
+    if (was < 3) return false;
+    if (was == 5 && !two) stopPulses(i);
+    else stopAll();
+    Serial.println(F("OK: off"));
+    return true;
+  }
+  if (c == 'O') offSeen = 1;
+  else if (c == 'F' && (offSeen == 1 || offSeen == 2)) offs += ++offSeen == 3 && offs < 2;
+  else if (c == ' ' && offSeen >= 3) offSeen = max(offSeen, 4);
+  else if (c >= '1' && c < '1' + SERVOS && offSeen == 4) {
+    offSeen = 5;
+    i = c - '1';
+  } else offSeen = 0;
+  return false;
+}
+
 void handleLine(char *line) {
   char *arg[4];
   uint8_t n = 0;
@@ -147,12 +180,6 @@ void handleLine(char *line) {
       }
       return;
     }
-    if (n <= 2 && !strcmp(arg[0], "OFF")) {
-      if (n == 1) stopAll();
-      else stopPulses(i);
-      Serial.println(F("OK: off"));
-      return;
-    }
   }
   Serial.println(F("ERR: SET <1-5> <us> | LIMIT <1-5> <min> <max> | OFF [1-5]"));
 }
@@ -186,6 +213,7 @@ void pollOverrun() {
     if (Serial.available() < SERIAL_RX_BUFFER_SIZE - 1) return;
     rxOverrun = true;
     rxLen = 0;
+    offs = 0;
     rxStale = false;
     tripped = true;
     stopAll();
@@ -202,13 +230,37 @@ void pollOverrun() {
   }
 }
 
+// Half a line would wait for ever: its rest, or just a line end, would run it hours
+// later. So it is dropped once it has waited for RX_LINE_MS, also if nothing more comes.
+// Only an OFF at its end counts, and half an OFF with its rest. n is how many bytes wait:
+// asked again, a byte that came in between would be read without this check.
+bool dropCut(int n) {
+  static unsigned long lastByte = 0;
+  const bool cut = !n && rxLen && millis() - lastByte >= RX_LINE_MS;
+  if (n || cut) lastByte = millis();
+  if (!cut) return false;
+  rxLen = 0;
+  rxStale = false;
+  if (offSeen >= 3) takeOff('\n');
+  else Serial.println(F("ERR: line cut, send it again"));
+  offs = 0;
+  return true;
+}
+
 // At most one line per loop pass.
 void pollSerial() {
-  while (Serial.available()) {
+  int n = Serial.available();
+  if (dropCut(n)) return;
+  while (n--) {
     const char c = Serial.read();
     if (rxOld) {
       rxOld--;
       rxStale = true;
+    }
+    if (takeOff(c)) { // however old: servos may still be driven after a dip in the rail
+      rxLen = 0;
+      rxStale = false;
+      return;
     }
     if (c == '\r') continue;
     if (c == '\0') rxLen = sizeof rxLine; // it would end the line early
@@ -220,10 +272,7 @@ void pollSerial() {
     if (fits) rxLine[rxLen] = '\0';
     rxLen = 0;
     rxStale = false;
-    // An OFF counts however old it is: servos may still be driven after a dip
-    // in the rail. A line that starts with OFF can do nothing else.
-    const bool off = fits && !strncmp(rxLine + strspn(rxLine, " "), "OFF", 3);
-    if (stale && !off) Serial.println(F("ERR: STALE, send it again"));
+    if (stale) Serial.println(F("ERR: STALE, send it again"));
     else if (fits) handleLine(rxLine);
     else Serial.println(F("ERR: line too long"));
     return;
