@@ -26,13 +26,17 @@ The servo headers take the common hobby plug: SIG, +, GND, with GND at the
 board edge. The supply is the middle pin, so a plug put on backwards does no
 harm. A plug put on one pin to the side is not protected against.
 
+**A shorted servo lead is not switched off quickly.** On the external supply only F2 (10 A)
+protects the headers, whose pins take 3 A each, and the Nano cannot cut the servo rail.
+Fit a fuse at the external supply that matches the servos you use.
+
 ## Ratings
 
 | | |
 | --- | --- |
 | Bus supply | 12 V: for the servos 1.3 A at 6.1 V and 2 A |
 | Servo rail from the bus | 5.1 V, or 6.1 V with JP6 closed ("6V: CLOSE"); for all five together 2 A until measured on the bench (the regulator is a 3 A part) |
-| External supply | 4.8 to 8.4 V, 10 A peak, 7.5 A continuous for all five together |
+| External supply | 4.8 to 8.4 V, 10 A peak, 7.5 A continuous for all five together; 5 A continuous if its negative is joined to the Loaf's |
 | Each servo | 3 A peak |
 
 Leave JP6 open for servos that are not rated for 6 V. Do not connect a
@@ -42,6 +46,14 @@ follows the external supply.
 An external supply switches the bus supply off by itself. One above about
 9.8 V is cut off, but do not count on that: if 12 V is plugged in while the
 slice runs, the servos see up to 11 V for a few microseconds.
+
+**Use an external supply whose negative is not joined to the Loaf's.** A laptop on the
+Nano's USB can join them too. If they are joined, much of the servo current returns through
+the bus ground, also with everything wired correctly, because the board's own ground is a
+better path than most supply leads. By calculation 4.8 of 7.5 A go that way with a lead of
+1 m of AWG18 (21 mΩ). At 10 A one bus pin then carries 3.1 A, over its 3 A. If you must
+join them, make J7's − lead short and thick, 5 mΩ or less (0.4 m of 1.5 mm² wire), and keep
+the load at 5 A or less.
 
 **A reversed external supply is blocked only while its negative is separate
 from the Loaf's.** If they are joined, by one shared supply or through a laptop
