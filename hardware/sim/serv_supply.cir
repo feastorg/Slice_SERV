@@ -52,12 +52,10 @@ R11 0 ov 10k
 R12 hg dvdt 100
 C23 dvdt 0 22n
 
-* +5 V supervisor, which supplies the e-stop buffer, and the load that holds a dead +5 V net down
-XU7 0 rst5 p5v TLV809K33
+* +5 V supervisor, which holds the e-stop buffer's input low, and the load that holds a dead +5 V net down
+XU7 0 estop_in p5v TLV803S
 R27 p5v 0 1k
 C31 p5v 0 100n
-R28 rst5 v5_ok 1k
-C8 v5_ok 0 100n
 
 * E-stop buffer
 R1 estop estop_f 1k
@@ -65,8 +63,13 @@ R2 estop_f 0 100k
 * JP5 (BENCH), open, and its series resistor
 RJP5 estop_f jp5r 1t
 R26 jp5r p5v 10k
-XU2 estop_f 0 estop_ok v5_ok LVC1G17
-R4 estop_ok 0 100k
+R28 estop_f estop_in 47k
+XU2 estop_in 0 estop_ok p5v LVC1G17
+C8 p5v 0 100n
+R4 estop_ok 0 10k
+* D2 of the Nano on the buffered line: Rd2 is its pull-up or its driver
+R3 estop_ok d2 1k
+Rd2 p5v d2 1t
 MQ4 stop estop_ok 0 N2N7002
 R5 stop p5v 10k
 

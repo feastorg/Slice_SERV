@@ -60,9 +60,9 @@ USB and an external supply. JP5 pulls the e-stop input high through R26
 (10 kΩ), so the slice runs with pin 6 open, and a LOW on pin 6 still stops it.
 With an external supply alone the Nano is dead and the servo rail stays off.
 Do not run it from USB alone: about 4 V reaches the +12V net through U1 and can
-start the servo buck from the USB port. Open JP5 before the
-slice goes into a Loaf: closed, it also pulls the shared stop line high, so an
-open line no longer stops any slice on it.
+start the servo buck from the USB port. Open JP5 before the slice goes into a
+Loaf: closed, it also pulls the shared stop line high, so an open line no longer
+stops any slice on it.
 
 ## Nano pin map
 

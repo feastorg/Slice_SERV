@@ -3,7 +3,7 @@
 # the design must do, not how accurate the parts are. NOT checked: the buck's switching, ripple and
 # loop, the LM74800's fast-path delays, heat, and anything that needs the real servos.
 
-mirrors = ["C20", "C21", "C22", "R10", "R11", "R12", "C23", "R1", "R2", "R26", "R27", "R28", "C8", "C31", "R4", "R5", "R13", "R14", "C24", "R16",
+mirrors = ["C20", "C21", "C22", "R10", "R11", "R12", "C23", "R1", "R2", "R26", "R27", "R28", "C8", "C31", "R3", "R4", "R5", "R13", "R14", "C24", "R16",
            "R6", "R7", "R8", "C15", "C16", "C17", "C18", "R9", "C27", "C28", "R17", "R18", "R19", "R25",
            "C10", "C11", "C12", "C13", "C14", "L2"]
 
@@ -17,7 +17,7 @@ value = "74LVC1G17"
 pins = ["2", "3", "4", "5"]
 
 [ic.U7]
-value = "TLV809K33"
+value = "TLV803S"
 pins = ["1", "2", "3"]
 
 [ic.U4]
@@ -700,6 +700,177 @@ meas = "find v(srv) at=269m"
 expect = 8.4
 rtol = 0.005
 
+# ---- Pin 6 LOW and firmware has D2's 20k pull-up on: off at power-up, and through a dip of +5 V at 300 ms
+[[case]]
+name = "d2_pullup"
+analysis = ".tran 5u 560m"
+alter = ["alter @Vstop[dc] = 0", "alter Rd2 = 20k", "alter @Vext[pulse] = [ 0 8.4 1m 10u 10u 1 2 ]", "alter @V5[pwl] = [ 0 0 10m 0 11m 5 300m 5 300.1m 2.5 301.1m 2.5 301.2m 5 ]"]
+
+[[measure]]
+case = "d2_pullup"
+name = "ok"
+meas = "max v(estop_ok) from=10.4m to=560m"
+max = 0.7  # from +5 V at 2 V. Q8 needs 1.0 V, U5 1.09 V; U2 sinks 5 mA through R3
+
+[[measure]]
+case = "d2_pullup"
+name = "buck_off"
+meas = "max v(buck_en) from=10.4m to=560m"
+max = 0.7
+
+[[measure]]
+case = "d2_pullup"
+name = "ok_ramp"
+meas = "max v(estop_ok) from=0 to=10.4m"
+max = 1.65  # U2 is not specified below 1.65 V, so D2 can lift the net with it; a Nano is in reset there
+
+[[measure]]
+case = "d2_pullup"
+name = "rail"
+meas = "max v(srv) from=0 to=560m"
+max = 0.05
+
+# ---- The same with D2 driven HIGH
+[[case]]
+name = "d2_high"
+analysis = ".tran 5u 560m"
+alter = ["alter @Vstop[dc] = 0", "alter Rd2 = 30", "alter @Vext[pulse] = [ 0 8.4 1m 10u 10u 1 2 ]", "alter @V5[pwl] = [ 0 0 10m 0 11m 5 300m 5 300.1m 2.5 301.1m 2.5 301.2m 5 ]"]
+
+[[measure]]
+case = "d2_high"
+name = "ok"
+meas = "max v(estop_ok) from=10.4m to=560m"
+max = 0.7  # from +5 V at 2 V. Q8 needs 1.0 V, U5 1.09 V; U2 sinks 5 mA through R3
+
+[[measure]]
+case = "d2_high"
+name = "buck_off"
+meas = "max v(buck_en) from=10.4m to=560m"
+max = 0.7
+
+[[measure]]
+case = "d2_high"
+name = "ok_ramp"
+meas = "max v(estop_ok) from=0 to=10.4m"
+max = 1.65  # U2 is not specified below 1.65 V, so D2 can lift the net with it; a Nano is in reset there
+
+[[measure]]
+case = "d2_high"
+name = "rail"
+meas = "max v(srv) from=0 to=560m"
+max = 0.05
+
+# ---- The same with no external supply, for the buck
+[[case]]
+name = "d2_high_12v"
+analysis = ".tran 5u 560m"
+alter = ["alter @Vstop[dc] = 0", "alter Rd2 = 30", "alter @V5[pwl] = [ 0 0 10m 0 11m 5 300m 5 300.1m 2.5 301.1m 2.5 301.2m 5 ]"]
+
+[[measure]]
+case = "d2_high_12v"
+name = "ok"
+meas = "max v(estop_ok) from=10.4m to=560m"
+max = 0.7  # from +5 V at 2 V. Q8 needs 1.0 V, U5 1.09 V; U2 sinks 5 mA through R3
+
+[[measure]]
+case = "d2_high_12v"
+name = "buck_off"
+meas = "max v(buck_en) from=10.4m to=560m"
+max = 0.7
+
+[[measure]]
+case = "d2_high_12v"
+name = "ok_ramp"
+meas = "max v(estop_ok) from=0 to=10.4m"
+max = 1.65  # U2 is not specified below 1.65 V, so D2 can lift the net with it; a Nano is in reset there
+
+[[measure]]
+case = "d2_high_12v"
+name = "rail"
+meas = "max v(srv) from=0 to=560m"
+max = 0.05
+
+# ---- No supply, but a 5 V push-pull output on INT or SYNC feeds the +5 V net through 150 ohm: the net is up, the slice runs, and pin 6 LOW still stops it
+[[case]]
+name = "dead_pushpull"
+analysis = ".tran 5u 400m"
+alter = ["alter @V5on[dc] = 0", "alter @V12[dc] = 0", "alter Rbus = 150", "alter @Vstop[pulse] = [ 0 5 5m 1u 1u 295m 1 ]", "alter @Vext[pulse] = [ 0 8.4 1m 10u 10u 1 2 ]"]
+
+[[measure]]
+case = "dead_pushpull"
+name = "p5v"
+meas = "find v(p5v) at=299m"
+min = 4.0
+
+[[measure]]
+case = "dead_pushpull"
+name = "rail_before"
+meas = "find v(srv) at=299m"
+expect = 8.4
+rtol = 0.005
+
+[[measure]]
+case = "dead_pushpull"
+name = "t_3v"
+meas = "when v(srv)=3 fall=last"
+max = 365e-3  # the stop comes at 300 ms
+
+# ---- USB at 4.4 V, an external supply, JP5 closed, and a LOW of 0.4 V on pin 6
+[[case]]
+name = "usb44_low"
+analysis = ".tran 5u 320m"
+alter = ["alter @V5[dc] = 4.4", "alter @V12[dc] = 0", "alter RJP5 = 1m", "alter @Vstop[dc] = 0.4", "alter @Vext[pulse] = [ 0 8.4 1m 10u 10u 1 2 ]"]
+
+[[measure]]
+case = "usb44_low"
+name = "input"
+meas = "max v(estop_in) from=0 to=320m"
+max = 0.94  # 1.18 V for sure at 4.4 V, less 0.24 V for U2's leakage in R28
+
+[[measure]]
+case = "usb44_low"
+name = "rail"
+meas = "max v(srv) from=0 to=320m"
+max = 0.05
+
+# ---- The same with nothing on pin 6: the slice runs
+[[case]]
+name = "usb44_run"
+analysis = ".tran 5u 320m"
+alter = ["alter @V5[dc] = 4.4", "alter @V12[dc] = 0", "alter RJP5 = 1m", "alter R1 = 100meg", "alter @Vext[pulse] = [ 0 8.4 1m 10u 10u 1 2 ]"]
+
+[[measure]]
+case = "usb44_run"
+name = "input"
+meas = "find v(estop_in) at=319m"
+min = 3.0  # 2.69 V for sure at 4.4 V, plus 0.26 V for leakage
+
+[[measure]]
+case = "usb44_run"
+name = "rail"
+meas = "find v(srv) at=319m"
+expect = 8.4
+rtol = 0.005
+
+# ---- The buck ran first, then an external supply at 100 ms; one servo holds 0.3 A and the stop comes at 315 ms
+[[case]]
+name = "hold_after_buck"
+analysis = ".tran 5u 340m"
+alter = ["alter @Vext[pulse] = [ 0 8.4 100m 10u 10u 1 2 ]", "alter @Vstop[pulse] = [ 0 5 5m 1u 1u 310m 1 ]", "alter @Viload[pulse] = [ 0 0.3 200m 10u 10u 1 2 ]"]
+
+[[measure]]
+case = "hold_after_buck"
+name = "rail_before"
+meas = "find v(srv) at=314m"
+expect = 8.4
+rtol = 0.005
+
+[[measure]]
+case = "hold_after_buck"
+name = "t_3v"
+meas = "when v(srv)=3 fall=last"
+max = 326e-3  # 9 ms: the buck's output capacitors empty too
+
 # ---- JP5 closed and the bus holds pin 6 LOW: the stop wins
 [[case]]
 name = "jp5_low"
@@ -709,14 +880,14 @@ alter = ["alter RJP5 = 1m", "alter @Vstop[dc] = 0", "alter @Vext[pulse] = [ 0 8.
 [[measure]]
 case = "jp5_low"
 name = "input"
-meas = "max v(estop_f) from=0 to=320m"
-max = 0.9  # U2 is sure to read LOW below 1.1 V with 4.1 V on it, its lowest
+meas = "max v(estop_in) from=0 to=320m"
+max = 0.9  # U2 is sure to read LOW below 1.3 V at 4.9 V, less 0.24 V for its leakage in R28
 
 [[measure]]
 case = "jp5_low"
 name = "estop_ok"
 meas = "max v(estop_ok) from=0 to=320m"
-max = 0.3  # Q8, the most sensitive, needs 1.0 V
+max = 0.1
 
 [[measure]]
 case = "jp5_low"
@@ -752,7 +923,7 @@ alter = ["alter RJP5 = 1m", "alter R1 = 100meg", "alter @Vext[pulse] = [ 0 8.4 1
 [[measure]]
 case = "jp5_run"
 name = "input"
-meas = "find v(estop_f) at=319m"
+meas = "find v(estop_in) at=319m"
 min = 3.6  # U2 is sure to read HIGH above 3.1 V at 5.1 V
 
 [[measure]]
