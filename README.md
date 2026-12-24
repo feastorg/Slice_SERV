@@ -130,6 +130,9 @@ A6 and A7 are analog inputs only: read them with `analogRead`.
   - The voltage ratings and breaking currents of F1 and F2 are not confirmed;
     the fuse maker's datasheets have not been read. Fuse a large battery at the
     battery too.
+  - J7's holes are 1.4 mm. I took its pin, 0.9 mm square, from the datasheet of the three-way type
+    (Phoenix 1715734), which asks for 1.3 mm; at JLC's tolerance that could come out smaller than
+    the pin. J7's own (1715721) has not been read.
   - The headers' 3 A per pin is the usual catalogue value, not read from the
     maker's datasheet.
   - The E-stop is one channel: a shorted Q2 would leave an external supply on.
