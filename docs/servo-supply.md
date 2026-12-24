@@ -53,10 +53,32 @@ does not notice.
   supply's negative is separate from the Loaf's. If they are joined, swapped
   wires short the supply through the bus ground: Q1, U5 and F2 are all in the +
   path and do not see it. Only a fuse at the supply's + helps.
+- **Shorted servo lead:** the bus supply limits itself (U3). On the external supply only F2
+  acts, at 10 A, against 3 A header pins: U5 has no current limit. When the rail stays under
+  3 V for 0.1 s the sketch stops the pulses, but no Nano pin reaches `ESTOP_OK` or U5's
+  enable, so the rail stays on. Fuse the external supply to suit the servos.
 - **Clamp:** D6 starts to conduct at 10.0 to 11.1 V, for servos that push
   current back into the rail. If the buck fails with 12 V on its output, D6
   loads it until F1 opens.
 - **Input spikes:** D3 on the 12 V side, D4 on the external side.
+
+## The ground return
+
+The servos and the logic share one ground, and NT1 joins it to the bus ground with copper:
+the servo signals and U5 need that. If the external supply's negative is also joined to
+the Loaf's, the servo current splits between J7's − lead and the bus. The board's own path
+from the headers to J1 is about 8 mΩ. I calculated the split from the board's copper, with
+12 mΩ assumed for each bus ground pin and its way back to the supply:
+
+| Load | J7's − lead | Through the bus | J1 pin 10 |
+| --- | --- | --- | --- |
+| 7.5 A | 21 mΩ, 1 m of AWG18 | 4.8 A | 2.3 A |
+| 7.5 A | 5 mΩ | 2.3 A | 1.1 A |
+| 10 A | 21 mΩ | 6.4 A | 3.1 A, over the 3 A of the pin |
+| 10 A | 5 mΩ | 3.1 A | 1.5 A |
+
+The Nano's ground rises by 50 to 60 mV in the first case. With a separate negative no servo
+current goes through the bus.
 
 ## The e-stop
 
