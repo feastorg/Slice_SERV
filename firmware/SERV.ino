@@ -73,23 +73,23 @@ bool railOn() { return analogRead(RAIL_PIN) >= RAIL_MIN; }
 // Servo power can fail while USB keeps the Nano running. Pulses that went on
 // would throw the servos to their positions when it returns.
 void pollRail(bool on) {
-  static unsigned long lastOn = 0, firstDip = 0;
+  static unsigned long lastOn = 0;
+  static unsigned long dipAt[RAIL_DIPS]; // the last ones, newest first
   static uint8_t dips = 0;
   static bool wasOn = true;
   bool any = false;
   for (uint8_t i = 0; i < SERVOS; i++) any |= pulse[i] > 0;
   if (!any) dips = 0;
   if (any && wasOn && !on) {
-    if (!dips || millis() - firstDip >= 1000) {
-      firstDip = millis();
-      dips = 0;
-    }
-    dips++;
+    for (uint8_t i = RAIL_DIPS - 1; i; i--) dipAt[i] = dipAt[i - 1];
+    dipAt[0] = millis();
+    if (dips < RAIL_DIPS) dips++;
   }
   wasOn = on;
+  const bool flicker = dips == RAIL_DIPS && dipAt[0] - dipAt[RAIL_DIPS - 1] < 1000;
   if (!any || on) {
     lastOn = millis();
-  } else if (dips >= RAIL_DIPS || millis() - lastOn >= RAIL_MS) {
+  } else if (flicker || millis() - lastOn >= RAIL_MS) {
     tripped = true;
     stopAll();
     Serial.println(F("ERR: RAIL, pulses off"));
@@ -186,7 +186,6 @@ void pollOverrun() {
     if (Serial.available() < SERIAL_RX_BUFFER_SIZE - 1) return;
     rxOverrun = true;
     rxLen = 0;
-    rxOld = 0;
     rxStale = false;
     tripped = true;
     stopAll();
@@ -197,7 +196,10 @@ void pollOverrun() {
     Serial.read();
     lastRx = millis();
   }
-  if (millis() - lastRx >= RX_IDLE_MS) rxOverrun = false;
+  if (millis() - lastRx >= RX_IDLE_MS) {
+    rxOverrun = false;
+    rxOld = 0; // those were dropped with the rest
+  }
 }
 
 // At most one line per loop pass.
@@ -218,7 +220,10 @@ void pollSerial() {
     if (fits) rxLine[rxLen] = '\0';
     rxLen = 0;
     rxStale = false;
-    if (stale) Serial.println(F("ERR: STALE, send it again"));
+    // An OFF counts however old it is: servos may still be driven after a dip
+    // in the rail. A line that starts with OFF can do nothing else.
+    const bool off = fits && !strncmp(rxLine + strspn(rxLine, " "), "OFF", 3);
+    if (stale && !off) Serial.println(F("ERR: STALE, send it again"));
     else if (fits) handleLine(rxLine);
     else Serial.println(F("ERR: line too long"));
     return;
