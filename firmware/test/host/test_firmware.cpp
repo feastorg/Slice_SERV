@@ -214,6 +214,30 @@ int main()
     run(1);
     CHECK(led(0, 25, 0));
 
+    // A stop that ends while bytes are still being dropped does not make the first
+    // line after them an old one.
+    for (int hold = 0; hold < 2; hold++) // the e-stop, then the servo rail
+    {
+        Serial.in = std::string(63, 'x');
+        hostLevel[ESTOP] = hold == 0 ? LOW : HIGH;
+        hostAnalog[A6] = hold == 0 ? 522 : 0;
+        run(200);
+        Serial.in = std::string(63, 'x');
+        run(50);
+        hostLevel[ESTOP] = HIGH;
+        hostAnalog[A6] = 522;
+        for (int i = 0; i < 60; i++) // they still come in when it ends
+        {
+            Serial.in += "SET 1 1500\n";
+            run(1);
+        }
+        run(150);
+        CHECK(none());
+        CHECK(send("SET 2 1500") == "OK: servo 2 1500\r\n");
+        CHECK(pulses(0, 1500, 0, 0, 0));
+        send("OFF");
+    }
+
     // A line that was begun before a stop, or during one, does not run after it,
     // whether the sketch has read it or it still waits in the receive buffer.
     // One begun after the release does.
