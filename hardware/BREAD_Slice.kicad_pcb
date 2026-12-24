@@ -5557,7 +5557,7 @@
 		)
 		(embedded_fonts no)
 	)
-	(footprint "TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal"
+	(footprint "KMLib_Connectors:TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal_D1.4mm"
 		(layer "F.Cu")
 		(uuid "3dd0e665-97c5-4f94-bd7b-1b30afa61b5c")
 		(at 187.5 58.4 90)
