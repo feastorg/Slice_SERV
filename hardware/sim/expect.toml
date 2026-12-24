@@ -643,6 +643,12 @@ name = "rail"
 meas = "max v(srv) from=0 to=320m"
 max = 0.05
 
+[[measure]]
+case = "dead_pullups"
+name = "i_line"
+meas = "min i(vstop) from=0 to=320m"
+min = -0.2e-3  # U7 holds U2's input low: R28 keeps it from loading the shared stop line
+
 # ---- +5 V goes away at 30 ms while running, with the same feeds: the rail is switched off and emptied
 [[case]]
 name = "lost5v"
@@ -722,7 +728,7 @@ max = 0.7
 case = "d2_pullup"
 name = "ok_ramp"
 meas = "max v(estop_ok) from=0 to=10.4m"
-max = 1.65  # U2 is not specified below 1.65 V, so D2 can lift the net with it; a Nano is in reset there
+max = 0.7  # U2 is off below 1.65 V: R4 alone holds it against the pull-up
 
 [[measure]]
 case = "d2_pullup"

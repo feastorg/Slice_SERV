@@ -76,16 +76,23 @@ open, unplugged, or +5 V below 2.9 V all mean stop:
 
 U7 (TLV803S) watches the +5 V net. Below 2.93 V (2.87 to 2.99 V) its open drain
 holds U2's input LOW, so U2 drives `ESTOP_OK` LOW, whatever the stop line or
-D2 does. That one signal turns off U5 and the buck and starts the discharge.
+D2 does, down to 1.65 V. That one signal turns off U5 and the buck and starts the discharge.
 
 | +5 V net | What holds `ESTOP_OK` | Level |
 | --- | --- | --- |
 | 1.65 to 2.9 V | U2, its input held LOW by U7 | 0.7 V at most, also with D2 driven HIGH |
-| 1.1 to 1.65 V | R4 (10 kΩ); U2 is not specified here | 0.5 V with D2's 20 kΩ pull-up |
+| 1.1 to 1.65 V | R4 (10 kΩ), assuming U2 does not drive HIGH; it is not specified here | 0.5 V with D2's 20 kΩ pull-up |
 | below 1.1 V | nothing above the net's own voltage | below U5's 1.2 V turn-on |
 
-Q8 needs 1.0 V, U5 and U3 about 1.2 V. In the middle row a Nano cannot drive D2
-HIGH: its brown-out detector holds it in reset below 2.7 V with the usual fuses.
+Q8 needs 1.0 V, U5 and U3 about 1.2 V. Two limits remain in the middle row:
+
+- R4 could not hold against an output that drives. The net can stay in this
+  range: with 12 V on, no external supply and two 4.7 kΩ bus pull-ups it sits at
+  1.49 V (simulated).
+- D2 driven HIGH does turn the servo rail on while +5 V rises slowly: with pin 6
+  LOW and a 100 ms rise, `ESTOP_OK` reaches 1.45 V and the rail 8.4 V
+  (simulated). A 1 ms rise does not do it. It takes a Nano without brown-out
+  reset; with the usual fuses the Nano is held in reset below 2.7 V.
 
 The +5 V net is not at 0 V when its supply is gone (simulated):
 
@@ -108,9 +115,13 @@ anyway: with 12 V or an external supply they draw nothing from +5 V.
 
 R28 (47 kΩ) keeps U7 from pulling down the stop line that all slices share: a
 slice without +5 V loads it with 32 kΩ (R2, and R28 with R1), the others with
-100 kΩ. The leakage of U2 and U7 (5.35 µA at most) shifts U2's input by up to
-0.26 V. The high-impedance net is a few millimetres long, so it needs no
-capacitor.
+100 kΩ. If the line has only a 10 kΩ pull-up, three powered slices and one without
++5 V already leave 3.12 V, where a HIGH is sure from 3.33 V: they may refuse to
+start, which is the safe side. A line fed through 1 kΩ has margin (4.72 V).
+
+The leakage of U2 and U7 (5.35 µA at most) shifts U2's input by up to 0.26 V, or
+to 0.78 V with pin 6 and JP5 both open, still a sure LOW. The high-impedance net
+is a few millimetres long, so it needs no capacitor.
 
 JP5 (BENCH) is for use without a backplane. It pulls U2's input to +5 V
 through R26 (10 kΩ), against R1 (1 kΩ) to pin 6 and R2 (100 kΩ) to GND:
@@ -124,7 +135,7 @@ through R26 (10 kΩ), against R1 (1 kΩ) to pin 6 and R2 (100 kΩ) to GND:
 
 U2 (Diodes 74LVC1G17) reads LOW for sure below 1.3 V and HIGH above 3.1 V with
 +5 V at 4.9 to 5.1 V, and below 1.18 V and above 2.7 V at 4.4 V. Less the leakage
-shift, a LOW of up to 0.6 V at pin 6 stops the slice, from a Loaf, a controller
+shift, a LOW of up to 0.55 V at pin 6 stops the slice, from a Loaf, a controller
 or another slice. JP5 then feeds 0.45 mA into the line. Closed in a Loaf, it
 would hold an open line high for every slice on it.
 
