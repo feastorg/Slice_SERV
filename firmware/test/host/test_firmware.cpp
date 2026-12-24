@@ -287,6 +287,46 @@ int main()
     run(6);
     CHECK(pulses(0, 0, 0, 1500, 0));
 
+    // An OFF counts however old it is. It turns nothing on and clears nothing,
+    // and one with more text behind it is an error.
+    send("OFF");
+    struct { const char *before, *after, *reply; bool stops; } offs[] = {
+        {"OF", "F\n", "OK: off", true}, {"", "OFF\n", "OK: off", true}, {"OFF 5", "\n", "OK: off", true},
+        {" O", "FF 5\n", "OK: off", true}, {"OFF 1", "\n", "OK: off", false},
+        {"OFF ", "SET 1 1500\n", "ERR: SET <1-5>", false}, {"OF", "F 5 5\n", "ERR: SET <1-5>", false},
+        {"OFFSET ", "1 1500\n", "ERR: SET <1-5>", false}, {"SET 1 1500 ", "OFF\n", "ERR: STALE", false},
+        {"OFF                                          ", "\n", "ERR: STALE", false}};
+    for (const auto &l : offs)
+    {
+        CHECK(send("SET 5 1500") == "OK: servo 5 1500\r\n");
+        Serial.out.clear();
+        Serial.in = l.before;
+        run(2);
+        hostAnalog[A6] = 0; // a short dip: servo 5 is still driven
+        run(20);
+        CHECK(pulses(0, 0, 0, 0, 1500));
+        Serial.room = 0;
+        Serial.in += l.after;
+        hostAnalog[A6] = 522;
+        run(1);
+        Serial.room = SERIAL_TX_BUFFER_SIZE - 1;
+        run(2);
+        CHECK(printed(l.reply));
+        CHECK(pulses(0, 0, 0, 0, l.stops ? 0 : 1500));
+        CHECK(!tripped);
+        send("OFF");
+        run(1000);
+    }
+    send("SET 5 1500");
+    hostAnalog[A6] = 0;
+    run(150);
+    Serial.in = "OF";
+    run(2);
+    hostAnalog[A6] = 522;
+    run(2);
+    CHECK(send("F") == "OK: off\r\n");
+    CHECK(none() && tripped); // amber until a SET
+
     // A zero byte does not end a line early.
     send("OFF");
     Serial.out.clear();

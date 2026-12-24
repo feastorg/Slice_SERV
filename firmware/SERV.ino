@@ -220,7 +220,10 @@ void pollSerial() {
     if (fits) rxLine[rxLen] = '\0';
     rxLen = 0;
     rxStale = false;
-    if (stale) Serial.println(F("ERR: STALE, send it again"));
+    // An OFF counts however old it is: servos may still be driven after a dip
+    // in the rail. A line that starts with OFF can do nothing else.
+    const bool off = fits && !strncmp(rxLine + strspn(rxLine, " "), "OFF", 3);
+    if (stale && !off) Serial.println(F("ERR: STALE, send it again"));
     else if (fits) handleLine(rxLine);
     else Serial.println(F("ERR: line too long"));
     return;
