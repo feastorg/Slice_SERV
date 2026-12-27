@@ -41,7 +41,7 @@ supply](servo-supply.md).
    | J1 pin 2 (12V) | GND | climbs above 10 kΩ | near 0: a short, or D3 reversed |
    | +5V (socket, 5V) | GND | about 1 kΩ (R27) | near 0: a short near U1, L1 or D1 |
    | U1 pin 1 (back, at `*`), on the pin itself | +5V | under 1 Ω | open: solder it. Without it +5V follows the 12 V |
-   | The rail | GND | above 90 Ω (R17 may count) | near 0: a short, C26 or D6 reversed |
+   | The rail | GND | above 90 Ω (R17 may count) | near 0: a short, or D6 reversed. A reversed C26 does not show here |
    | J7 + (the corner) | GND | climbs above 10 kΩ | near 0: a short, or D4 |
    | J7 +, then again with the leads swapped | the rail | above 10 kΩ both ways | near 0: Q1 or Q2 is shorted, and the stop could not cut an external supply |
 
