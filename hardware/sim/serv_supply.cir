@@ -36,8 +36,8 @@ Rcon es3 es4 10m
 Scon es4 ext_in con 0 CONTACT
 .model CONTACT SW(Ron=1m Roff=100meg Vt=0.5 Vh=0.1)
 Vcon con 0 DC 1
-* F2, 0451010: cold resistance taken as 7 mohm (datasheet not on file)
-RF2 ext_f ext_in 7m
+* F2, Littelfuse 0297010: 7.42 mohm cold, typical (MINI 32 V datasheet, 2024-09-27)
+RF2 ext_f ext_in 7.42m
 XD4 ext_f 0 TVS15CA
 
 * Ideal diode and switch

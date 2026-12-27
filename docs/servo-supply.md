@@ -15,9 +15,25 @@ The Nano has its own regulator (U1), so a stalled servo does not reset it as
 long as the bus stays above about 7.4 V. D7 (B340A) stands between the bus and U1's input, so USB in
 the Nano does not reach the bus or U3 through U1. Q9 closes the other way, [U3's enable](#u3s-enable-pin).
 
-F2 is run at no more than 75 % of its rating for long loads. Servos draw
-10 A only while they start or stall. A 15 A fuse of the same series fits the
-same pads, but the terminal is a 10 A part (UL).
+F2 is a 10 A MINI blade fuse (Littelfuse 0297010, red) in a Keystone 3568 holder. From Littelfuse's MINI 32 V
+datasheet (revised 2024-09-27) and Keystone's drawing 3568 rev. E:
+
+- **It holds 7.5 A for long loads.** The datasheet allows it 8.6 A at 40 °C and 8.0 A at 60 °C. Servos draw
+  10 A only while they start or stall.
+- **It does not cut at 10 A.** At 13.5 A it opens in 0.75 s to 10 minutes, at 20 A in 0.15 to 5 s, at 35 A
+  in 0.08 to 0.5 s. The headers' 3 A pins are the weak point, and F2 does not protect them. The fuse at the
+  supply must match the servos.
+- **It breaks 1000 A at 32 V DC.** It has 7.42 mΩ itself (cold, typical), so at 8.4 V only a supply under
+  about 1 mΩ, leads included, could pass more.
+- **Fit 10 A only.** 15 to 30 A fits the same holder, but the terminal is a 10 A part (UL) and so is the
+  copper.
+- **The blade tips can touch the board:** the blades are 7.5 mm long and the holder is 7.37 mm high. On the
+  top layer there is therefore no copper under the holder but that of the blade above it, and 3 mm between
+  the two. A rule area and a design rule keep it so.
+
+D4 and C20 stand behind F2, seen from J7. A surge reaches D4 through the fuse, and if D4 shorts, F2 opens.
+R13's detector is behind F2 too: when F2 blows, the buck takes over. F2 protects only what comes in at J7. A
+supply on a servo header, as in the test of the sketch's check, has no fuse on the board.
 
 ## Which one is used
 
@@ -259,8 +275,8 @@ IPC-2221, outer layer, 1 oz: 10 A needs 7.2 mm for a 10 °C rise and 4.7 mm for
 
 | Cut | Copper | Rise at 10 A |
 | --- | --- | --- |
-| Terminal to F2 | 5.4 mm | 16 °C |
-| F2 to Q1 | 5.1 mm | 18 °C |
+| Terminal to F2, both sides | 6.0 mm | 14 °C |
+| F2 to Q1 | 4.9 mm | 19 °C |
 | Q1 to Q2, at the narrowest | 6.95 mm | 11 °C |
 | Q2 to the headers | 6.9 mm | 11 °C |
 | Header rail | 10 to 12 mm | 5 °C |
@@ -269,6 +285,10 @@ IPC-2221, outer layer, 1 oz: 10 A needs 7.2 mm for a 10 °C rise and 4.7 mm for
 At Q1's source pins the path narrows to 4.25 mm for about 2.5 mm, and Q2's
 source pins have a similar spot. Q1 and Q2 lose at
 most 0.37 W each at 10 A, about 18 °C, with no heatsink.
+
+When F2 blows on a hard short, it lets 122 A²s through (typical). That warms the narrowest spot on the way to
+the servos, about 4 mm, by about 35 °C (calculated, no cooling). If D4 itself is the short, its copper is
+1.8 mm wide and gets about 230 °C hotter for a moment, and does not melt.
 
 ## Heat in the buck
 
@@ -303,8 +323,8 @@ Q2 is already on then, so the ramp does not apply. The simulation gives:
 | short and thick (0.2 µH, 6 mΩ) | 59 A | 0.06 A²s | 0.16 mJ |
 
 It is over in about 0.1 ms. Q1 is conducting, not switching, with under 1 V
-across it, and is rated for 400 A pulses. 0.06 A²s is what F2 takes from its
-rated 10 A in 0.6 ms. Neither part is stressed. The spark is at the terminal.
+across it, and is rated for 400 A pulses. F2 needs about 122 A²s to blow.
+Neither part is stressed. The spark is at the terminal.
 
 ## The simulation
 

@@ -13,7 +13,8 @@ supply](servo-supply.md).
   the Nano on the desk; if the upload fails, see Watchdog in the README); a bench supply for 12 V and 2 A,
   and a second one for up to 11 V, whose minus is separate from the first; a meter; an oscilloscope; 1 kΩ on
   two clip leads with a switch, the **stop lead**; three of the Loaf page's 8.2 Ω, 50 W resistors on a metal
-  plate; one small servo rated for 5 V, its arm off; an infrared camera or a thermocouple.
+  plate; one small servo rated for 5 V, its arm off; F2's fuse, 10 A MINI, red; an infrared camera or a
+  thermocouple.
 - **What can hurt:** a servo may twitch when it gets power, **also each time the stop is released, because
   the servo power comes back by itself,** and moves at full speed at the first command: fingers, hair and
   cables out of its way. With USB in, the servo power also comes back by itself when a lost 12 V returns.
@@ -31,8 +32,10 @@ supply](servo-supply.md).
 
 1. **Look.** Lay the board on something that does not conduct, Nano out. C26: long lead in the pad at its
    "+". D3 and D6: their bands as on the silkscreen. D7, on the back: its band faces C1. JP5 ("BENCH") and
-   JP6 ("6V: CLOSE") are open, and JP5 stays open.
-2. **Measure,** meter on ohms. A climbing reading can take a minute.
+   JP6 ("6V: CLOSE") are open, and JP5 stays open. Press F2's fuse into its holder until it stops: 10 A
+   and no other.
+2. **Measure,** meter on ohms, F2's fuse in: without it the J7 rows prove nothing. A climbing reading can take a
+   minute.
 
    | Red lead | Black lead | Good | If not |
    | --- | --- | --- | --- |
@@ -41,7 +44,8 @@ supply](servo-supply.md).
    | +5V (socket, 5V) | GND | about 1 kΩ (R27) | near 0: a short near U1, L1 or D1 |
    | U1 pin 1 (back, at `*`), on the pin itself | +5V | under 1 Ω | open: solder it. Without it +5V follows the 12 V |
    | The rail | GND | above 90 Ω (R17 may count) | near 0: a short, or D6 reversed. A reversed C26 does not show here |
-   | J7 + (the corner) | GND | climbs above 10 kΩ | near 0: a short, or D4 |
+   | J7 + (the corner) | D4's end nearer F2 | under 1 Ω | open: measure the two test points on the fuse's top. Under 1 Ω there: it is not seated, or the holder is not soldered. Open there: it is blown |
+   | J7 + (the corner) | GND | climbs above 10 kΩ | near 0: a short, or D4. Take the fuse out: if it goes away, look at D4 and under the holder |
    | J7 +, then again with the leads swapped | the rail | above 10 kΩ both ways | near 0: Q1 or Q2 is shorted, and the stop could not cut an external supply |
 
 ## First power
@@ -155,8 +159,9 @@ the stop lead clipped on again as in step 6, the servo off. One 8.2 Ω each on J
       J7, the minus stays. Set the second supply to 5.0 V, limit 0.2 A, and switch its output off. Only then
       put its plus on the "+" of J3, with a socket wire. Switch on, the second supply too: `rail:` reads about
       5, and within about two seconds of the sketch's start `ERR: STOP, rail still on` comes, with the LED red
-      and amber in turn. Here that is the good result, as the supply feeds the rail behind the stop. No
-      message: check R18, R19 and the sketch. Switch off, and take the plus off J3.
+      and amber in turn. Here that is the good result, as the supply feeds the rail behind the stop. It
+      is behind F2 too: only the 0.2 A limit protects it. No message: check R18, R19 and the
+      sketch. Switch off, and take the plus off J3.
     - In every case minus last: with everything switched off, first the plus off J7 or J3, then the minus.
 
 **If you have an electronic load** for 20 W, it can replace the three 8.2 Ω, in constant current. Connect it
