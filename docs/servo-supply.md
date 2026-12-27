@@ -179,6 +179,36 @@ This is a single-channel stop. If Q2 fails shorted, the external supply stays
 on. If U2's output sticks high, or R28 or its joint opens, both supplies can stay on, and the sketch sees no
 stop. If solder joins U3's pins 2 and 3, the buck stays on. Do not use it as a rated safety function.
 
+### The sketch checks each stop that it sees
+
+When D2 has read a stop for one second without a break and A6 has read 3.5 V or more all that
+time, the sketch reports `ERR: STOP, rail still on`. It cannot switch anything off: no Nano
+pin reaches the stop.
+
+It finds a shorted Q2, and U3's pins 2 and 3 bridged. With a supply on J7 it should also find Q5
+shorted from gate to drain, as U4 then drives U3's enable (calculated roughly, not simulated).
+**It cannot find U2's output stuck high, or R28 or its joint open,** as D2 reads the same signal.
+Only a look at the LED and the rail with the stop pressed shows these.
+
+| Rail in a stop | Voltage | A6 as volts, Nano at 5.1 V / 4.3 V |
+| --- | --- | --- |
+| a good board after 0.1 s, at most | 2.6 V, then slowly down through R18 and R19 | 2.55 / 3.02 V |
+| the limit | 3.5 V on A6, or 3.57 / 3.01 V on the rail | 3.50 V |
+| 4.8 V on J7, Q2 shorted, no load | 4.2 V: Q1 is off and its body diode conducts | 4.15 / 4.93 V |
+| the buck runs on, U3's pins 2 and 3 bridged | 5.1 V | 5.01 / 5.94 V |
+
+The time, simulated down to 3.5 V and 3 V on the rail:
+
+| Good board | to 3.5 V | to 3 V |
+| --- | --- | --- |
+| 8.4 V | 49 ms | 57 ms |
+| 9.4 V, with C26 20 % and R17 1 % high | 65 ms | 74 ms |
+| 8.4 V, the same, and 4700 µF on a header | 0.48 s | 0.57 s |
+| the same with 10 000 µF | 0.96 s | 1.1 s |
+
+If the discharge through R17 fails, only R18 and R19 empty the rail, in about 10 s, and
+without a servo that is reported too.
+
 ### U3's enable pin
 
 With USB in, the stop released and the 12 V gone, `ESTOP_OK` is high while U3 has no supply. Its datasheet

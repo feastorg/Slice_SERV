@@ -143,7 +143,8 @@ A6 and A7 are analog inputs only: read them with `analogRead`.
     the pin. J7's own (1715721) has not been read.
   - The headers' 3 A per pin is the usual catalogue value, not read from the
     maker's datasheet.
-  - The E-stop is one channel: a shorted Q2 would leave an external supply on.
+  - The E-stop is one channel: a shorted Q2 would leave an external supply on. The sketch
+    reports that at the next stop that lasts a second, and cannot switch it off.
   - Not measured: a servo plug on its header against the case lid (21.6 mm
     of room; about 17 mm expected).
   - Build option B (12 V to the Nano's VIN) is not offered.
@@ -183,7 +184,8 @@ against its end stop draws its stall current.
 
 Every second it prints, for example, `ST estop:0 us:1500,0,0,0,0 rail:5.10 ext:0`:
 the pulse widths (0 means no pulses), the servo rail in volts, and `ext:1` while
-an external supply is present.
+an external supply is present. Only while a stop has failed (below) ` fault:stop` follows at
+the end of the line, so read it by its names, not by its length.
 
 - **E-stop.** The sketch reads D2 with no internal pull-up. While it is LOW there
   are no pulses, `SET` answers `ERR: ESTOP`, and the status LED is red. After
@@ -193,6 +195,20 @@ an external supply is present.
   came back. Only an `OFF` always counts, however old it is, and at the end of any
   line, also behind half a line that was cut: `SET 1 15OFF` stops all pulses. With
   anything but spaces behind it, it is no `OFF`.
+- **A stop that does not cut the servo power.** One second into a stop the rail must be off. If
+  it still reads 3.5 V or more, the sketch prints `ERR: STOP, rail still on` once, and the
+  status LED is red and amber in turn. **Switch both supplies off, then pull USB, and do not use
+  the board:** a part of the stop has failed, such as a shorted Q2, or U3's pins 2 and 3 bridged.
+  `SET` answers `ERR: ESTOP`, and after the release `ERR: STOP, rail has not been off since`,
+  with the LED amber, until the rail has been under 3.25 V for 0.1 s. Then each servo needs a new
+  `SET`. That the rail has been off does not mean that the board is good.
+  - It does not see a stop that ends within the second, a stop that does not get through U2 (its
+    output stuck high, or R28 or its joint open: D2 reads the same signal), or a rail that stays
+    between 2.6 and 3.5 V. A reset, as when the serial port is opened, forgets the fault until the
+    next stop. **So if the LED does not turn red when you press the stop, the stop may not work, and
+    no message comes:** switch both supplies off, pull USB, and do not use the board.
+  - A good board's rail is under 3 V within 74 ms (simulated). A capacitor that you add to it makes that
+    longer: 4700 µF is fine, and with 10 000 µF or more a good board can be reported.
 - **Cut lines.** A line that stops for 5 s before its end is dropped then, with the
   answer `ERR: line cut, send it again`, so half a `SET` cannot move a servo later. An
   `OFF` that waits like that counts then. Two `OFF`s in one line, as when the line end
@@ -206,7 +222,8 @@ an external supply is present.
   changes, are let pass.
 - **Lost 5 V.** The Nano restarts, or reads a stop on D2, with the same result.
 - **USB power.** `rail:` is measured against the Nano's 5 V. On USB power that can be
-  4.5 V: the rail then reads about 11 % high, and the 3 V limit is 2.7 V.
+  4.5 V: the rail then reads about 11 % high, and the 3 V limit is 2.7 V. The limits of the stop
+  check allow for 4.3 V: they are then 3.0 and 2.8 V.
 - **Cut pulses.** The sketch lets a pulse end before it stops, because a cut one is a
   position of its own. A reset does cut one, and so does the e-stop's own hardware,
   which switches the signals and the servo rail off at once.

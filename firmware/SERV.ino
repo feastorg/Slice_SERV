@@ -7,6 +7,7 @@
 // Every second it prints the state: the pulse widths (0 = no pulses), the
 // servo rail in volts and whether an external supply is present:
 //   ST estop:0 us:1500,0,0,0,0 rail:5.10 ext:0
+// and " fault:stop" at its end while a stop has not switched the rail off.
 #include <Servo.h>
 #include <avr/wdt.h>
 #include <bread_slice_core.h>
@@ -27,6 +28,13 @@ const unsigned long RX_LINE_MS = 5000; // a line that stops for longer is droppe
 const int RAIL_MIN = 307; // 3 V / 2 in ADC counts
 const unsigned long RAIL_MS = 100;
 const uint8_t RAIL_DIPS = 3; // this many dips within a second do count
+// After a stop the rail is under 3 V within 0.1 s and stays at up to 2.6 V for
+// seconds. If it is still up after a second, a part of the stop has failed. The
+// limits allow for a Nano on USB, whose 5 V can be 4.3 V: 2.6 V then reads as 3.0 V.
+// At the other end, 4.8 V on J7 through a shorted Q2 leaves about 4 V.
+const int STOP_ON = 358;  // 3.5 V / 2: still on
+const int STOP_OFF = 332; // 3.25 V / 2: off
+const unsigned long STOP_MS = 1000;
 
 Servo servo[SERVOS];
 int pulse[SERVOS]; // us, 0 = no pulses
@@ -37,6 +45,7 @@ int highest[SERVOS] = {2000, 2000, 2000, 2000, 2000};
 bsc::EStop estop(ESTOP_PIN, bsc::EStop::NoPullUp);
 bsc::StatusLed statusLed; // D1 on D5
 bool tripped = false;     // pulses stopped by lost power or input, until a SET
+bool stopFailed = false;  // the rail stayed on in a stop, until it has been off
 
 void drive(uint8_t i, int us) {
   noInterrupts(); // so that no pulse goes out between the two
@@ -67,6 +76,19 @@ void stopAll() {
 // back by themselves on release, so the pulses stay off until a new SET.
 void onEstop(bsc::EStop::Event e) {
   if (e == bsc::EStop::Pressed) stopAll();
+}
+
+// The buffered line stops the hardware, and D2 reads the same line. Every HIGH sample
+// starts the second again: a line that chatters lets the rail come back.
+void pollStop(int rail) {
+  static unsigned long since = millis(); // the last sample against the state that may come next
+  const bool against = stopFailed ? rail >= STOP_OFF : rail < STOP_ON || digitalRead(ESTOP_PIN) == HIGH;
+  if (against) since = millis();
+  if (millis() - since < (stopFailed ? RAIL_MS : STOP_MS)) return;
+  since = millis();
+  stopFailed = !stopFailed;
+  tripped = true; // amber until a SET, also once the rail is off
+  if (stopFailed) Serial.println(F("ERR: STOP, rail still on"));
 }
 
 bool railOn() { return analogRead(RAIL_PIN) >= RAIL_MIN; }
@@ -155,6 +177,8 @@ void handleLine(char *line) {
     if (n == 3 && !strcmp(arg[0], "SET") && bsc::parseLong(arg[2], US_MIN, US_MAX, &a)) {
       if (estop.asserted()) {
         Serial.println(F("ERR: ESTOP"));
+      } else if (stopFailed) {
+        Serial.println(F("ERR: STOP, rail has not been off since"));
       } else if (!railOn()) {
         Serial.println(F("ERR: RAIL"));
       } else if (a < lowest[i] || a > highest[i]) {
@@ -279,7 +303,8 @@ void pollSerial() {
   }
 }
 
-// At most 57 characters, so it fits the empty transmit buffer.
+// At most 57 characters, so it fits the empty transmit buffer. The fault comes with no
+// pulses, and is at the end: the rest of the line is the same as without it.
 void printState() {
   Serial.print(F("ST estop:"));
   Serial.print(estop.asserted() ? 1 : 0);
@@ -291,7 +316,8 @@ void printState() {
   Serial.print(F(" rail:"));
   Serial.print(analogRead(RAIL_PIN) * (2 * 5.0 / 1023), 2);
   Serial.print(F(" ext:"));
-  Serial.println(analogRead(EXT_PIN) > 511 ? 1 : 0);
+  Serial.print(analogRead(EXT_PIN) > 511 ? 1 : 0);
+  Serial.println(stopFailed ? F(" fault:stop") : F(""));
 }
 
 // What reset the Nano, from the flags in MCUSR. optiboot clears them before the
@@ -330,11 +356,15 @@ void setup() {
 void loop() {
   wdt_reset();
   onEstop(estop.poll(millis()));
-  const bool power = railOn();
+  const int rail = analogRead(RAIL_PIN);
+  const bool power = rail >= RAIL_MIN;
   pollRail(power);
-  pollStale(estop.asserted() || !power);
+  pollStop(rail);
+  pollStale(estop.asserted() || !power || stopFailed);
   pollOverrun();
-  statusLed.set(bsc::StatusLed::stateFor(estop.asserted(), tripped));
+  // Red and amber in turn while a stop has not switched the rail off
+  const bool red = estop.asserted() && !(stopFailed && millis() & 256);
+  statusLed.set(bsc::StatusLed::stateFor(red, tripped));
 
   // One line per pass, once the last has gone out, so printing never waits.
   if (Serial.availableForWrite() < SERIAL_TX_BUFFER_SIZE - 1) return;
