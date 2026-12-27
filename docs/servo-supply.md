@@ -12,7 +12,8 @@ schematic is `hardware/servo_supply.kicad_sch`; the SPICE check is
 | External supply on J7 | F2 (10 A), D4, Q1, Q2, both driven by U5 (LM74800) | 4.8 to 8.4 V; 10 A peak, 7.5 A continuous |
 
 The Nano has its own regulator (U1), so a stalled servo does not reset it as
-long as the bus stays above about 7.4 V.
+long as the bus stays above about 7.4 V. D7 (B340A) stands between the bus and U1's input, so USB in
+the Nano does not reach the bus or U3 through U1. Q9 closes the other way, [U3's enable](#u3s-enable-pin).
 
 F2 is run at no more than 75 % of its rating for long loads. Servos draw
 10 A only while they start or stall. A 15 A fuse of the same series fits the
@@ -168,14 +169,58 @@ or another slice. JP5 then feeds 0.45 mA into the line. Closed in a Loaf, it
 would hold an open line high for every slice on it.
 
 Bench use needs 12 V, or USB and an external supply. With an external supply
-alone the Nano is dead and the servo rail stays off. USB alone is the case to
-avoid: about 4 V reaches +12 V through U1 and can start the servo buck.
+alone the Nano is dead and the servo rail stays off. With USB alone the Nano runs
+and the servos have no power.
 
 Power returns by itself when the stop is released, at 2.5 V/ms. Firmware must
 hold its pulses until it is told to run again.
 
 This is a single-channel stop. If Q2 fails shorted, the external supply stays
-on. Do not use it as a rated safety function.
+on. If U2's output sticks high, or R28 or its joint opens, both supplies can stay on, and the sketch sees no
+stop. If solder joins U3's pins 2 and 3, the buck stays on. Do not use it as a rated safety function.
+
+### U3's enable pin
+
+With USB in, the stop released and the 12 V gone, `ESTOP_OK` is high while U3 has no supply. Its datasheet
+allows the enable 0.3 V above the input at most, so R16 does not feed it directly. Q9 (2N7002) stands
+between: its drain on R16's side, its source on U3's enable, its gate at half of U3's input (R37, R38). The
+enable can only rise to the gate less Q9's threshold. R39 pulls it down.
+
+| State | Enable (calculated) |
+| --- | --- |
+| 12 V gone, USB in, stop released | 0 V; nothing flows into U3 or the bus |
+| running at 12 V, and at 10.8 V | 3.5 to 4.6 V, 2.9 to 4.6 V; U3 starts at 1.26 V at most |
+| stop pressed | under 0.1 V, about 2 µs after `ESTOP_OK` falls |
+
+With a high-threshold Q9 (2.5 V), U3 stops at about 7.3 V on a falling bus. The 5 V supply stops at 6.1 to
+7.4 V. With a low threshold U3 runs on below that.
+
+D3 clamps a spike on the 12 V to 24.4 V. Q9's gate is then at 12.2 V, and is rated for 20 V.
+
+**Do not change these:**
+
+- Q9's drain and source must not be swapped. Its body diode would then feed the enable from R16.
+- R37 and R38 stay at 1 MΩ. At 100 kΩ, a short from Q9's gate to its source would lift the enable over
+  U3's threshold with the stop pressed.
+- Keep flux off R37, R38 and Q9's gate. 1 MΩ of dirt from the gate to GND is about the limit: a
+  high-threshold Q9 then lets U3 start only at about 10.5 to 11.5 V, so perhaps not on a low
+  Loaf bus. 0.1 µA of gate leakage costs 0.05 V.
+
+I calculated each single fault at 12 V, 13.2 V and 24.4 V, with Q9's lowest and highest threshold. **The stop
+acts in all of them.** U3 stops below about 1.1 V.
+
+| Fault | Enable, stop pressed | Seen how |
+| --- | --- | --- |
+| none | 0.1 V | |
+| R16 open; Q9's drain or source open; R37 open; R38 or R39 shorted | 0 V | no servo power from the bus |
+| Q9's gate open | under 0.7 V, through the body diode | the gate floats: servo power may fail |
+| **Q9 gate to source** | **0.7 V; about 0.9 V when cold** | no servo power from the bus |
+| Q9 drain to source | 0.1 V | step 11 of the [power-up page](testing.md) |
+| Q9 gate to drain | 0 V | step 11, not with every Q9 |
+| R16 shorted; R37 shorted; R38 open; R39 open | 0.1 V | not seen, no harm by itself. With R37 shorted or R38 open a 24 V spike passes the gate's 20 V |
+
+In three of these, Q9 drain to source, gate to drain and gate open, the enable can again be about 0.6 V above
+the input when the 12 V is gone.
 
 ## 10 A in the copper
 
@@ -234,7 +279,7 @@ rated 10 A in 0.6 ms. Neither part is stressed. The spark is at the terminal.
 ## The simulation
 
 `python3 hardware/sim/check.py` (needs `kicad-cli` and `ngspice` on PATH)
-compares the bench with the schematic, then runs 32 cases: external start, buck
+compares the bench with the schematic, then runs 34 cases: external start, buck
 start, power-up with the external supply first, stop with and without load,
 loss of +5 V and a dip in it, three hot-plugs, overvoltage, a weak supply, a
 supply that drops to 0 V, an opened lead, a reversed supply, the 6.1 V setting,
@@ -242,7 +287,8 @@ an open pin 6, and JP5 closed with pin 6 LOW, going LOW, open, and with only an
 external supply. Three more have a dead +5 V net, an external supply and the
 stop line HIGH, one loses +5 V while running, one feeds the net from the bus,
 three pull or drive D2 HIGH against a LOW on pin 6, two run on USB at 4.4 V,
-and one stops a holding servo after the buck has run.
+and one stops a holding servo after the buck has run. In the last two the 12 V goes
+while USB is in, and the stop acts on the buck.
 
 The LM74800 and the parts are simplified from their datasheets, since TI's
 LM74800 model is encrypted. The buck is an averaged model: soft start, 3.5 A

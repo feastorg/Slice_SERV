@@ -82,6 +82,11 @@ D5b det p5v BAT54
 XU4 det 0 ext_ok p5v LVC1G17
 R16 estop_ok buck_en 10k
 MQ5 buck_en ext_ok 0 N2N7002
+* Q9 lets U3's enable rise only as far as U3's input allows
+MQ9 buck_en en_g u3_en N2N7002
+R37 v12s en_g 1meg
+R38 en_g 0 1meg
+R39 u3_en 0 100k
 
 * Servo buck, averaged, and its switch to the rail
 RF1 p12v v12s 30m
@@ -89,7 +94,7 @@ D3 0 v12s DZ15
 C10 v12s 0 220n
 C11 v12s 0 10u
 C12 v12s 0 10u
-XU3 v12s buck_en fbs 0 sws bsts vccs LMR33630_AVG
+XU3 v12s u3_en fbs 0 sws bsts vccs LMR33630_AVG
 C13 bsts sws 100n
 C14 vccs 0 1u
 L2 sws vbk 10u
