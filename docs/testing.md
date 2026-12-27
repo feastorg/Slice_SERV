@@ -109,8 +109,9 @@ the sketch does not use it.
 
 ## At its limits
 
-Back on the bench, everything off. The supply on J1 as before, the stop lead clipped on again as in step 6,
-the servo off. One 8.2 Ω each on J4, J5 and J6, between "+" and "GND", with the plate away from the board.
+Back on the bench, everything off. The supply on J1 as before, its polarity checked with the meter again,
+the stop lead clipped on again as in step 6, the servo off. One 8.2 Ω each on J4, J5 and J6, between "+" and
+"GND", with the plate away from the board.
 
 12. **Heat, 1.9 A from the bus.** Limit 2 A, switch on, stop lead closed: the rail stays above 4.9 V, and
     the supply shows about 0.9 A (calculated), or a resistor has no contact. 30 minutes, or until nothing
