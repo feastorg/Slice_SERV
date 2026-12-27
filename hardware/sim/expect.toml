@@ -90,7 +90,7 @@ line = "RF1"
 pins = ["1", "2"]
 
 [ic.F2]
-value = "10A fast, rating to confirm"
+value = "10A 32V MINI"
 line = "RF2"
 pins = ["1", "2"]
 
@@ -381,7 +381,7 @@ rtol = 0.03  # the buck runs as if nothing were connected
 # ---- The external supply drops to 0 V, as when it is unplugged or shorted, with 1 A of servos: the buck takes over
 [[case]]
 name = "unplug"
-analysis = ".tran 5u 80m"
+analysis = ".tran 5u 80m 0 2u"  # with the default step ngspice can give up at Q1 while the rail falls
 alter = ["alter @Vext[pulse] = [ 0 8.4 0 10u 10u 40m 1 ]", "alter @Vstop[pulse] = [ 0 5 5m 1u 1u 1 2 ]", "alter @Viload[pulse] = [ 0 1 20m 10u 10u 1 2 ]"]
 
 [[measure]]

@@ -4881,7 +4881,7 @@
 				)
 			)
 		)
-		(property "Value" "10A fast, rating to confirm"
+		(property "Value" "10A 32V MINI"
 			(at 66.04 48.26 90)
 			(effects
 				(font
@@ -4889,7 +4889,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Fuse:Fuse_Littelfuse-NANO2-451_453"
+		(property "Footprint" "Fuse:Fuseholder_Blade_Mini_Keystone_3568"
 			(at 66.04 50.8 90)
 			(effects
 				(font
@@ -4907,7 +4907,7 @@
 				(hide yes)
 			)
 		)
-		(property "Description" "Fuse, 10 A, fast, NANO2"
+		(property "Description" "Mini blade fuse in a PCB holder: holder Keystone 3568; fuse Littelfuse 0297010.L (10 A 32 V, red, silver-plated; 50 pieces) or 0297010.H (100), hand list"
 			(at 66.04 50.8 90)
 			(effects
 				(font
@@ -4916,7 +4916,7 @@
 				(hide yes)
 			)
 		)
-		(property "MPN" "0451010.MRL"
+		(property "MPN" "3568"
 			(at 66.04 50.8 90)
 			(effects
 				(font
@@ -4925,7 +4925,7 @@
 				(hide yes)
 			)
 		)
-		(property "LCSC" "C44479"
+		(property "LCSC" "hand"
 			(at 66.04 50.8 90)
 			(effects
 				(font

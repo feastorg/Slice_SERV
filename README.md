@@ -30,6 +30,10 @@ harm. A plug put on one pin to the side is not protected against.
 protects the headers, whose pins take 3 A each, and the Nano cannot cut the servo rail.
 Fit a fuse at the external supply that matches the servos you use.
 
+**F2 is a red 10 A MINI blade fuse** in a holder beside J7. When it blows, the bus supply takes over by itself
+(`ext:0`), so change it with both supplies off. A shorted servo is the likely cause: find that first. **Fit
+10 A only:** up to 30 A fits the same holder, and then the board's copper is the fuse.
+
 ## Ratings
 
 | | |
@@ -125,19 +129,21 @@ A6 and A7 are analog inputs only: read them with `analogRead`.
 
 - Built: not yet built. The silkscreen title reads "BREAD Slice / Servo /
   Controller / SLC_SERV / G3 r1 12-2026".
-- Assembly: solder by hand the Nano (A1), C26, D1, J1 and J2-J7. The other
-  89 parts have JLC numbers. Ten sit on the bottom side: the logic
+- Assembly: solder by hand the Nano (A1), C26, D1, F2, J1 and J2-J7. The other
+  88 parts have JLC numbers. Ten sit on the bottom side: the logic
   regulator's eight, D7, and C7, the LED's capacitor.
 - Assembly: snap the JLC panel's rails off and sand the edge before soldering
   the hand parts; a break-off tab sits partly in front of D1.
+- To buy for F2: the holder (Keystone 3568) and the fuse, Littelfuse 0297010.L (pack of 50) or
+  0297010.H (100). The .WXNV version is the same fuse in a pack of 3000.
 - Tested: no bench records. The servo supply is checked in simulation, with
   simplified models: `python3 hardware/sim/check.py`.
 - Known limits:
   - At 3 A, U3 can pass its 125 °C limit in still air: I estimate 111 to
     127 °C with 40 °C air at the board. Hence 2 A until measured on the bench.
-  - F2 breaks 400 A at 32 V DC and 50 A at 125 V DC (Littelfuse 451/453 datasheet, revised
-    2025-12-01). F1's voltage rating and breaking current are not confirmed: I have not read the
-    datasheet of its series, the 466. Fuse a large battery at the battery too.
+  - F2 breaks 1000 A at 32 V DC (Littelfuse MINI 32 V datasheet, revised 2024-09-27). F1's
+    voltage rating and breaking current are not confirmed: I have not read the datasheet of its series,
+    the 466. Fuse a large battery at the battery too.
   - J7's holes are 1.4 mm. I took its pin, 0.9 mm square, from the datasheet of the three-way type
     (Phoenix 1715734), which asks for 1.3 mm; at JLC's tolerance that could come out smaller than
     the pin. J7's own (1715721) has not been read.

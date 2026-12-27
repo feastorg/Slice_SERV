@@ -18,6 +18,7 @@ hardware:
     form_factor: nano
   core: v1
   heights:
+    F2: 16.3 # with the fuse in: holder 7.37 (Keystone 3568), fuse 8.8 above its blades (Littelfuse MINI)
     U3: 1.7 # DDA package, at most (TI LMR33630)
     U5: 0.8 # DRR package, at most (TI LM7480-Q1)
 interfaces:
