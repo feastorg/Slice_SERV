@@ -85,9 +85,7 @@ Slices may lack this protection.
 Without USB, a bus dip below about 7.4 V cuts the servo power from either source, and a load the
 servos hold will drop.
 
-**First power-up:** With this Slice alone on the Loaf and nothing on its outputs: USB in, then
-switch the 12 V on, with an oscilloscope on +5V. The peak stays under 5.5 V. This
-once: normally switch the Loaf on first.
+**First power-up:** follow [docs/testing.md](docs/testing.md), on the bench, with JP5 open.
 
 For bench use without a backplane, close JP5 ("BENCH"), and connect 12 V, or
 USB and an external supply. JP5 pulls the e-stop input high through R26
