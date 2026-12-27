@@ -12,19 +12,22 @@ supply](servo-supply.md).
 - **You need** a Nano with the sketch of `firmware/SERV.ino`, which has not run on a board yet (load it with
   the Nano on the desk; if the upload fails, see Watchdog in the README); a bench supply for 12 V and 2 A,
   and a second one for up to 11 V, whose minus is separate from the first; a meter; an oscilloscope; 1 kΩ on
-  two clip leads with a switch, the **stop lead**; two 5 Ω, 50 W resistors on an aluminium plate; one small
-  servo rated for 5 V, its arm off; an infrared camera or a thermocouple.
-- **What can hurt:** a servo may twitch when it gets power, and moves at full speed at the first command:
-  fingers, hair and cables out of its way. The 5 Ω and their plate burn fingers. C26 can burst if it is
-  reversed. Wear safety glasses.
+  two clip leads with a switch, the **stop lead**; three of the Loaf page's 8.2 Ω, 50 W resistors on a metal
+  plate; one small servo rated for 5 V, its arm off; an infrared camera or a thermocouple.
+- **What can hurt:** a servo may twitch when it gets power, **also each time the stop is released, because
+  the servo power comes back by itself,** and moves at full speed at the first command: fingers, hair and
+  cables out of its way. The 8.2 Ω and their plate burn fingers. C26 can burst if it is reversed. Wear
+  safety glasses.
 - **Ground** is J1 pins 1, 5 and 10, the servo headers' GND pins, and J7's −. The oscilloscope's ground goes
   only there. The computer earths it through USB. "+5V" is the Nano's 5V pin, "the rail" is the middle pin
   of a servo header, marked "+".
 - **"Switch off"** means: send `OFF`, stop lead open, USB out, then the 12 V and the second supply off. Wait
   until the rail reads under 1 V, about 10 s (calculated). **Never have USB in and the 12 V off while the
   stop lead is closed:** USB then feeds the servo supply through U1.
-- **If something smokes, gets hot or a servo jams: both supplies first, at their output switches, then
-  USB.**
+- **If a servo jams or runs wild: open the stop lead** (in the Loaf: press the stop). The hardware cuts the
+  servo power at once.
+- **If something smokes or gets hot: both supplies off at their output switches, and pull USB straight
+  after:** until then USB can feed the servo supply through U1.
 
 ## Before power
 
@@ -58,8 +61,8 @@ are empty.
    through its 1 kΩ to J1 pin 6 ("ESTOP"), and check that it touches no other pin. Set 12 V, switch on, and
    close it: the rail comes up to 4.95 to 5.30 V (calculated). Open it: the rail falls under 3 V at once,
    and ends under 2.6 V. The opening proves nothing if the rail did not come up.
-   - No rail: check F1, U3, L2 and Q3. Another voltage: R6, R7. **The rail stays up when the lead is open:
-     go no further.** Check U2, Q5 and Q6.
+   - No rail: check F1, U3, L2 and Q3. Another voltage: R6, R7. The rail comes and goes: raise the limit to
+     0.5 A. **The rail stays up when the lead is open: go no further.** Check U2, Q5 and Q6.
 
 ## USB and 12 V together
 
@@ -76,17 +79,19 @@ From here on: 12 V on first, then USB. Serial at 115200, with a line end. Openin
 the Nano: the pulses stop and the limits go back. A green LED means "no stop, no fault". I2C is not tested:
 the sketch does not use it.
 
-6. **Stop lead open,** headers empty: once a second `ST estop:1 us:0,0,0,0,0 rail:… ext:0` comes, with the
-   rail under 2.6 V. `SET 1 1500` answers `ERR: ESTOP`. Close the stop lead: LED green, `estop:0`, and
-   `rail:` within 0.2 V of the meter.
+6. Switch off, and clip the stop lead on again, **open**, from the Nano's 5V pin to J1 pin 6 as in step 4.
+   GND is two pins from 5V. Headers empty. Switch on: once a second `ST estop:1 us:0,0,0,0,0 rail:… ext:0`
+   comes, with the rail under 2.6 V. `SET 1 1500` answers `ERR: ESTOP`. Close the stop lead: LED green,
+   `estop:0`, and `rail:` within 0.2 V of the meter.
    - `estop:0` with the lead open: check U2, R2 and R3.
 7. **Pulses.** `SET 1 1500`, and so on to `SET 5 1500`. The oscilloscope shows, at the "SIG" pin of J2 to
    J6, 1.5 ms pulses of about 5 V, 50 a second. `SET 1 1000` gives 1.0 ms, `SET 1 2000` 2.0 ms. `SET 1 2100`
    answers `ERR: outside LIMIT`. `OFF`: all stop.
    - A header without pulses: check U6 and its resistor, R20 to R24.
 8. **A servo.** Switch off. The servo on J2, its ground wire (brown or black) at "GND", the board's edge.
-   Limit 1 A. Switch on, stop lead closed: it may twitch, and then stays. `SET 1 1500`: it goes to the
-   middle. `SET 1 1200` and `SET 1 1800` move it both ways. The rail stays above 4.8 V.
+   The plug must cover all three pins: one pin to the side is not protected. Limit 1 A. Switch on, stop lead
+   closed: it may twitch, and then stays. `SET 1 1500`: it goes to the middle. `SET 1 1200` and `SET 1 1800`
+   move it both ways. The rail stays above 4.8 V.
    - `ERR: RAIL`, or the 12 V supply at its limit: a jammed servo, or C26.
 
 ## E-stop
@@ -104,28 +109,28 @@ the sketch does not use it.
 
 ## At its limits
 
-Back on the bench, everything off. The supply on J1 as before, the stop lead on, the servo off. A 5 Ω on J5
-and a 5 Ω on J6, each between "+" and "GND", with the plate away from the board.
+Back on the bench, everything off. The supply on J1 as before, the stop lead clipped on again as in step 6,
+the servo off. One 8.2 Ω each on J4, J5 and J6, between "+" and "GND", with the plate away from the board.
 
-12. **Heat, 2 A from the bus.** Limit 2 A, switch on, stop lead closed: the rail stays above 4.9 V, and the
-    supply shows about 1 A (calculated), or a resistor has no contact. 30 minutes, or until nothing rises by
-    more than 1 °C in 5 minutes. Stay beside it. **Stop lead open at 90 °C on U3, L2 or Q3.** I expect U3 34
-    to 41 °C above the air (calculated, inside the chip). Q3's tab and L2 carry the full current: insulate a
-    thermocouple with tape.
+12. **Heat, 1.9 A from the bus.** Limit 2 A, switch on, stop lead closed: the rail stays above 4.9 V, and
+    the supply shows about 0.9 A (calculated), or a resistor has no contact. 30 minutes, or until nothing
+    rises by more than 1 °C in 5 minutes. Stay beside it. **Stop lead open at 90 °C on U3, L2 or Q3.** I
+    expect U3 34 to 41 °C above the air (calculated, inside the chip). Q3's tab and L2 carry the full
+    current: insulate a thermocouple with tape.
     - Write U3's temperature down: the 2 A rating waits for it.
 13. **The second supply.** Switch off. Check that its minus reads open to the first one's minus and to
     earth. Minus to J7 "−", the screw nearer the headers, first, then plus to J7 "+", the corner. Set 6.0 V,
-    limit 3 A. Switch on: `ext:1`, and the rail follows J7, less than 0.1 V under it, at 2.4 A. The 12 V
+    limit 3 A. Switch on: `ext:1`, and the rail follows J7, less than 0.1 V under it, at 2.2 A. The 12 V
     supply falls under 0.1 A. Switch the second supply off: `ext:0`, and the rail is back at 5 V.
     - The rail stays at 5 V with 6 V on J7: check F2, U5, Q1 and Q2.
-14. **Its over-voltage cut-off.** Switch off, and take both 5 Ω off. Limit 0.2 A, both supplies on. Raise
-    the second one slowly from 6 V: the rail follows, and somewhere from 9.4 to 10.3 V it lets go and sinks,
-    under 3 V within about 15 s (calculated). **Stop at 10.5 V.** Lower it: the rail comes back at 9.4 to
-    8.6 V.
+14. **Its over-voltage cut-off.** Switch off, and take the three 8.2 Ω off. Limit 0.2 A, both supplies on.
+    Raise the second one slowly from 6 V: the rail follows, and somewhere from 9.4 to 10.3 V it lets go and
+    sinks, under 3 V within about 15 s (calculated). **Stop at 10.5 V.** Lower it: the rail comes back at
+    9.4 to 8.6 V.
     - It passes 10.5 V: off at once. Check R10, R11 and U5. A servo would get the full voltage.
     - In both cases minus last: take the plus off J7 first, with everything switched off.
 
-**If you have an electronic load** for 20 W, it can replace the two 5 Ω, in constant current. Connect it
+**If you have an electronic load** for 20 W, it can replace the three 8.2 Ω, in constant current. Connect it
 with everything off, plus to a header's "+", minus to its "GND". Keep it at 0 A until the rail is up, and go
 back to 0 A after every stop, as the rail returns by itself. Then go up slowly to 2 A, on one header (3 A at
 most). The readings stay the same.
@@ -142,7 +147,7 @@ not drop when power goes.
 | 3: +5V comes, reads, goes | 7.1 to 8.1 V, 4.95 to 5.10 V, 6.1 to 7.4 V | | |
 | 4: the rail, stop released and open | 4.95 to 5.30 V, under 2.6 V | | |
 | 5: peak on +5V | under 5.5 V | | |
-| 12: U3, L2, Q3 at 2 A, and the air | under 90 °C | | |
-| 13: J7 to rail at 2.4 A | under 0.1 V | | |
+| 12: U3, L2, Q3 at 1.9 A, and the air | under 90 °C | | |
+| 13: J7 to rail at 2.2 A | under 0.1 V | | |
 | 14: cut-off, and back | 9.4 to 10.3 V, 9.4 to 8.6 V | | |
 | 6, 7, 8, 9, 10 and 11: as written | yes | | |
