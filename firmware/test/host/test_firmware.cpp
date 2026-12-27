@@ -1,5 +1,6 @@
 // No pulses without a command: at power-up, during a stop, after it, and after
-// lost servo power or serial bytes. Also the position limits, the pins and the watchdog.
+// lost servo power or serial bytes. A stop that leaves the rail on is reported. Also the
+// position limits, the pins and the watchdog.
 #include <vector> // before the macros of Arduino.h
 #include <Arduino.h>
 #include "check.h"
@@ -50,6 +51,196 @@ static void onDisable()
     CHECK(hostMode[ESTOP] == -1); // before anything else in setup()
 }
 static void onEnable() { enabledAt = hostMs; }
+
+static int count(const char *s)
+{
+    int n = 0;
+    for (size_t at = 0; (at = Serial.out.find(s, at)) != std::string::npos; at++)
+        n++;
+    return n;
+}
+static const char *const STOP_ERR = "ERR: STOP, rail still on\r\n";
+// The rail as a good board has it after a stop: from 9.4 V under 3 V in 74 ms, and then
+// for long at 2.6 V, all read by a Nano on USB with 4.3 V. ms counts from the stop.
+static int goodRail(int ms) { return ms < 74 ? 1023 - ms * 9 : 309; }
+static void press(int ms, int (*rail)(int))
+{
+    hostLevel[ESTOP] = LOW;
+    for (int i = 0; i < ms; i++)
+    {
+        hostAnalog[A6] = rail(i);
+        run(1);
+    }
+}
+static void release(int rail = 522)
+{
+    hostLevel[ESTOP] = HIGH;
+    hostAnalog[A6] = rail;
+    run(30);
+}
+// Runs in a fault and says whether the LED was red and amber in turn, half the time each.
+static bool blinks()
+{
+    int red = 0, amber = 0, changes = 0;
+    bool was = led(50, 0, 0);
+    for (int i = 0; i < 5120; i++)
+    {
+        run(1);
+        const bool is = led(50, 0, 0);
+        red += is;
+        amber += led(50, 16, 0);
+        changes += is != was;
+        was = is;
+    }
+    return red == 2560 && amber == 2560 && changes == 20;
+}
+
+// A stop that leaves the servo rail on.
+static void stopCheck()
+{
+    hostAnalog[A7] = 0;
+    const auto up = [](int) { return 522; };
+    // A good board, for as long as the stop lasts, and any number of times.
+    for (int ms : {10, 80, 999, 1001, 60000})
+    {
+        CHECK(send("SET 1 1500") == "OK: servo 1 1500\r\n");
+        Serial.out.clear();
+        press(ms, goodRail);
+        CHECK(!printed("ERR") && !printed("fault") && !stopFailed && none() && led(50, 0, 0));
+        release();
+        CHECK(!printed("ERR") && !printed("fault") && led(0, 25, 0));
+    }
+    // Nor does a stop that ends within the second count, or a line that chatters: the
+    // hardware lets the rail back at each HIGH.
+    for (int i = 0; i < 5; i++)
+    {
+        press(999, up);
+        hostLevel[ESTOP] = HIGH;
+        run(i < 3 ? 1 : 30);
+    }
+    CHECK(!printed("ERR: STOP") && !stopFailed);
+    // Up to the limit it is off.
+    press(5000, [](int) { return 357; });
+    CHECK(!printed("ERR: STOP"));
+    // One reading under the limit starts the second again.
+    press(1999, [](int ms) { return ms == 999 ? 357 : 358; });
+    CHECK(!printed("ERR: STOP"));
+    run(1);
+    CHECK(count(STOP_ERR) == 1 && stopFailed);
+    // Without a stop the rail may be on for ever.
+    release(0);
+    run(200);
+    release();
+    CHECK(send("SET 1 1500") == "OK: servo 1 1500\r\n");
+    Serial.out.clear();
+    run(3600000);
+    CHECK(!printed("ERR") && !printed("fault") && pulses(1500, 0, 0, 0, 0) && led(0, 25, 0));
+
+    // It stays on: reported once, after a second, also while a line goes out.
+    Serial.out.clear();
+    Serial.room = 0;
+    press(999, up);
+    CHECK(!printed("ERR"));
+    run(1);
+    CHECK(Serial.out == STOP_ERR && none());
+    Serial.room = SERIAL_TX_BUFFER_SIZE - 1;
+    CHECK(blinks());
+    const int fed = hostWdtResets; // a reset would forget the fault
+    run(100);
+    CHECK(hostWdtResets == fed + 100);
+    run(1000);
+    CHECK(count("ERR:") == 1);
+    CHECK(printed("ST estop:1 us:0,0,0,0,0 rail:5.10 ext:0 fault:stop\r\n"));
+    CHECK(send("SET 1 1500") == "ERR: ESTOP\r\n");
+
+    // The release brings nothing back, though the rail is as it should be then.
+    Serial.out.clear();
+    release();
+    run(5000);
+    CHECK(led(50, 16, 0) && none());
+    CHECK(count("ERR:") == 0 && printed("ST estop:0 us:0,0,0,0,0 rail:5.10 ext:0 fault:stop\r\n"));
+    CHECK(send("SET 1 1500") == "ERR: STOP, rail has not been off since\r\n" && none());
+    CHECK(send("OFF") == "OK: off\r\n" && stopFailed);
+    CHECK(send("LIMIT 2 1000 2000") == "OK: limit 2 1000 2000\r\n");
+    // Another stop does not report it again.
+    press(3000, up);
+    CHECK(!printed("ERR"));
+    release();
+    // Only a rail that has been off does: not a dip, nor one that is not low enough.
+    hostAnalog[A6] = 332;
+    run(5000);
+    hostAnalog[A6] = 331;
+    run(99);
+    hostAnalog[A6] = 332;
+    run(1);
+    hostAnalog[A6] = 0;
+    run(90);
+    CHECK(stopFailed && send("SET 1 1500") != "OK: servo 1 1500\r\n");
+    hostAnalog[A6] = 522;
+    run(5);
+    CHECK(send("SET 1 1500") == "ERR: STOP, rail has not been off since\r\n");
+    // A line begun in the fault does not run after it.
+    Serial.in = "SET 1 15";
+    run(2);
+    Serial.out.clear();
+    hostAnalog[A6] = 331;
+    run(101);
+    CHECK(!stopFailed && !printed("ERR"));
+    Serial.in = "00\n";
+    run(2);
+    CHECK(printed("ERR: STALE") && none());
+    CHECK(led(50, 16, 0)); // amber until a SET
+    hostAnalog[A6] = 0;
+    CHECK(send("SET 1 1500") == "ERR: RAIL\r\n");
+    hostAnalog[A6] = 522;
+    run(1000);
+    CHECK(none() && led(50, 16, 0));
+    CHECK(send("SET 1 1500") == "OK: servo 1 1500\r\n");
+    Serial.out.clear();
+    run(1000);
+    CHECK(led(0, 25, 0) && printed("ST estop:0 us:1500,0,0,0,0 rail:5.10 ext:0\r\n"));
+
+    // Off while the stop is still held, as when the external supply is switched off: red
+    // again, amber after the release, and the next stop is checked anew.
+    press(1001, up);
+    CHECK(count(STOP_ERR) == 1);
+    hostAnalog[A6] = 300;
+    run(101);
+    CHECK(!stopFailed && led(50, 0, 0));
+    run(600);
+    CHECK(led(50, 0, 0) && send("SET 1 1500") == "ERR: ESTOP\r\n");
+    release();
+    CHECK(led(50, 16, 0) && none());
+    CHECK(send("SET 1 1500") == "OK: servo 1 1500\r\n");
+    press(1001, up);
+    CHECK(count(STOP_ERR) == 1 && stopFailed);
+    CHECK(!printed("ERR: RAIL"));
+
+    // The time off counts from the last reading that was on, also right after the report.
+    hostAnalog[A6] = 0;
+    run(200);
+    release();
+    Serial.out.clear();
+    press(1000, up);
+    CHECK(count(STOP_ERR) == 1 && stopFailed);
+    hostAnalog[A6] = 0;
+    run(99);
+    CHECK(stopFailed);
+    run(1);
+    CHECK(!stopFailed);
+
+    // Lost servo power without a stop is still that, and no more.
+    release();
+    CHECK(send("SET 1 1500") == "OK: servo 1 1500\r\n");
+    Serial.out.clear();
+    hostAnalog[A6] = 0;
+    run(5000);
+    CHECK(count("ERR:") == 1 && printed("ERR: RAIL, pulses off\r\n") && !printed("fault"));
+    hostAnalog[A6] = 522;
+    run(1);
+    CHECK(send("SET 1 1500") == "OK: servo 1 1500\r\n");
+    send("OFF");
+}
 
 // A pulse on servo 1 that ends after a few reads of its pin.
 static int pulseReads;
@@ -149,9 +340,11 @@ int main()
     CHECK(led(50, 0, 0));
     Serial.room = SERIAL_TX_BUFFER_SIZE - 1;
     CHECK(send("SET 1 1500") == "ERR: ESTOP\r\n");
+    hostAnalog[A6] = 266; // 2.6 V
     run(1000);
     CHECK(printed("ST estop:1 "));
     CHECK(none());
+    hostAnalog[A6] = 522;
     // Release brings nothing back, and takes 25 ms.
     hostLevel[ESTOP] = HIGH;
     run(20);
@@ -162,6 +355,9 @@ int main()
     // Then only the servo that gets a new command moves.
     CHECK(send("SET 5 1500") == "OK: servo 5 1500\r\n");
     CHECK(pulses(0, 0, 0, 0, 1500));
+
+    stopCheck();
+    send("SET 5 1500");
 
     // A dip in the servo rail, as when the source changes, is let pass. A longer
     // one stops the pulses, and nothing comes back with the power.
@@ -515,10 +711,18 @@ int main()
     Serial.out.clear();
     printState();
     CHECK(Serial.out.size() <= 63);
+    for (int i = 0; i < 5; i++)
+        pulse[i] = 0; // as in a fault
+    stopFailed = true;
+    Serial.out.clear();
+    printState();
+    CHECK(Serial.out.size() <= 63 && printed(" ext:1 fault:stop\r\n"));
+    stopFailed = false;
 
     // Held at power-up.
     for (int i = 0; i < 5; i++)
         servo[i].detach(), pulse[i] = 0;
+    hostAnalog[A6] = 0;
     boot(LOW);
     run(1);
     CHECK(led(50, 0, 0));

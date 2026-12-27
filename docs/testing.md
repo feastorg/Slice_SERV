@@ -55,13 +55,15 @@ are empty.
    it: +5V goes at 6.1 to 7.4 V.
    - +5V above 5.2 V: off at once, then check U1's pin 1. +5V missing, or at other voltages: D7, R35, R36,
      U1 and L1.
-   - The rail is not at 0 V: the stop does not work. Check U2, U7, Q5, Q6 and Q3.
+   - The rail is not at 0 V: the stop does not work. Check U2, R28, R2, and U3's
+     pins 2 and 3.
 4. **The hardware stop, without firmware.** Switch off. Clip the stop lead, open, from the socket's 5V
    through its 1 kΩ to J1 pin 6 ("ESTOP"), and check that it touches no other pin. Set 12 V, switch on, and
    close it: the rail comes up to 4.95 to 5.30 V (calculated). Open it: the rail falls under 3 V at once,
    and ends under 2.6 V. The opening proves nothing if the rail did not come up.
-   - No rail: check F1, U3, L2, Q3, Q9 and R37 to R39. Another voltage: R6, R7. The rail comes and goes:
-     raise the limit to 0.5 A. **The rail stays up when the lead is open: go no further.** Check U2, Q5 and Q6.
+   - No rail: check F1, U3, L2, Q3, Q5, Q6, Q9, R16 and R37 to R39. Another voltage: R6, R7. The rail comes
+     and goes: raise the limit to 0.5 A. **The rail stays up when the lead is open: go no further.** Check U2,
+     R28, R2, and U3's pins 2 and 3.
 
 ## USB and 12 V together
 
@@ -88,7 +90,7 @@ the sketch does not use it.
    GND is two pins from 5V. Headers empty. Switch on: once a second `ST estop:1 us:0,0,0,0,0 rail:… ext:0`
    comes, with the rail under 2.6 V. `SET 1 1500` answers `ERR: ESTOP`. Close the stop lead: LED green,
    `estop:0`, and `rail:` within 0.2 V of the meter.
-   - `estop:0` with the lead open: check U2, R2 and R3.
+   - `estop:0` with the lead open: check U2, R28, R2 and R3.
 7. **Pulses.** `SET 1 1500`, and so on to `SET 5 1500`. The oscilloscope shows, at the "SIG" pin of J2 to
    J6, 1.5 ms pulses of about 5 V, 50 a second. `SET 1 1000` gives 1.0 ms, `SET 1 2000` 2.0 ms. `SET 1 2100`
    answers `ERR: outside LIMIT`. `OFF`: all stop.
@@ -102,7 +104,12 @@ the sketch does not use it.
 ## E-stop
 
 9. **Pressed,** the servo held by `SET 1 1500`: open the stop lead. The rail falls under 3 V, the servo goes
-   limp, the LED is red, and `us:` is all 0. What a servo holds up will drop.
+   limp, the LED is red, and `us:` is all 0. What a servo holds up will drop. Hold it for 2 s: no
+   `ERR: STOP`, and the LED stays red without a blink.
+   - `ERR: STOP, rail still on`: switch off and do not use the board. Check for a bridge between U3's
+     pins 2 and 3. With a supply on J7 also Q2 and Q5.
+   - The LED does not turn red, or the rail stays up without a message: switch off and do not use the
+     board. Check U2, R28, R2 and R3. **The sketch cannot report this one.**
 10. **Released:** close it. **The rail comes back by itself,** and the servo may twitch, but it gets no
     pulse and does not move to 1500 until you send a new `SET`. That is how the board is made.
     - It moves to its old place by itself: do not use the board. The sketch is at fault.
@@ -144,7 +151,13 @@ the stop lead clipped on again as in step 6, the servo off. One 8.2 Ω each on J
     sinks, under 3 V within about 15 s (calculated). **Stop at 10.5 V.** Lower it: the rail comes back at
     9.4 to 8.6 V.
     - It passes 10.5 V: off at once. Check R10, R11 and U5. A servo would get the full voltage.
-    - In both cases minus last: take the plus off J7 first, with everything switched off.
+    - Once, the sketch's own check. Switch off, and leave the stop lead open all the time. Take the plus off
+      J7, the minus stays. Set the second supply to 5.0 V, limit 0.2 A, and switch its output off. Only then
+      put its plus on the "+" of J3, with a socket wire. Switch on, the second supply too: `rail:` reads about
+      5, and within about two seconds of the sketch's start `ERR: STOP, rail still on` comes, with the LED red
+      and amber in turn. Here that is the good result, as the supply feeds the rail behind the stop. No
+      message: check R18, R19 and the sketch. Switch off, and take the plus off J3.
+    - In every case minus last: with everything switched off, first the plus off J7 or J3, then the minus.
 
 **If you have an electronic load** for 20 W, it can replace the three 8.2 Ω, in constant current. Connect it
 with everything off, plus to a header's "+", minus to its "GND". Keep it at 0 A until the rail is up, and go
@@ -168,4 +181,5 @@ not drop when power goes.
 | 13: U3, L2, Q3 at 1.9 A, and the air | under 90 °C | | |
 | 14: J7 to rail at 2.2 A | under 0.1 V | | |
 | 15: cut-off, and back | 9.4 to 10.3 V, 9.4 to 8.6 V | | |
+| 15: `ERR: STOP` with 5 V on J3 | yes | | |
 | 6 to 12: as written | yes | | |
