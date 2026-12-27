@@ -78,9 +78,20 @@ below 3 V in 8 to 9 ms with one servo holding, and within about 60 ms with none
 the 5 V comes back. Firmware must hold its pulses until it is told to run again.
 
 The 5 V buck starts at about 7.6 V on the bus (8.1 V at most) and stops at about 6.7 V (7.4 V at
-most), so it stays off while only USB feeds the Slice. USB still puts about 4 V on the bus of an
-unpowered Loaf: do not plug USB into a Slice there. Unplug it before you switch the Loaf off: other
-Slices may lack this protection.
+most), so it stays off while only USB feeds the Slice. D7 keeps USB off the 12 V: on USB alone this
+Slice puts under 0.5 V across 1 kΩ on the bus. Unplug USB before you switch the Loaf off all the same:
+other Slices may lack this diode, and then put about 4 V there.
+
+**If the 12 V fails while USB is in, the Nano goes on,** as long as the stop line is fed:
+
+- **Servos on the bus supply** go limp, and a load they hold up will drop. The sketch prints
+  `ERR: RAIL` and stops the pulses. When the 12 V returns, **the servo power comes back by itself**: a
+  servo may twitch, but it gets no pulses until its own new `SET`. If the 12 V returns before the
+  `ERR: RAIL`, the servos go on as if nothing had happened.
+- **Servos on an external supply** keep their power and go on holding.
+
+If the stop line is fed by a controller that fails with the 12 V, all servos lose their power. It comes
+back by itself with that line.
 
 Without USB, a bus dip below about 7.4 V cuts the servo power from either source, and a load the
 servos hold will drop.
@@ -91,8 +102,7 @@ For bench use without a backplane, close JP5 ("BENCH"), and connect 12 V, or
 USB and an external supply. JP5 pulls the e-stop input high through R26
 (10 kΩ), so the slice runs with pin 6 open, and a LOW on pin 6 still stops it.
 With an external supply alone the Nano is dead and the servo rail stays off.
-Do not run it from USB alone: about 4 V reaches the +12V net through U1 and can
-start the servo buck from the USB port. Open JP5 before the slice goes into a
+USB alone runs the Nano but no servos. Open JP5 before the slice goes into a
 Loaf: closed, it also pulls the shared stop line high, so an open line no longer
 stops any slice on it.
 
@@ -116,8 +126,8 @@ A6 and A7 are analog inputs only: read them with `analogRead`.
 - Built: not yet built. The silkscreen title reads "BREAD Slice / Servo /
   Controller / SLC_SERV / G3 r1 12-2026".
 - Assembly: solder by hand the Nano (A1), C26, D1, J1 and J2-J7. The other
-  84 parts have JLC numbers. Nine sit on the bottom side: the logic
-  regulator's eight and C7, the LED's capacitor.
+  89 parts have JLC numbers. Ten sit on the bottom side: the logic
+  regulator's eight, D7, and C7, the LED's capacitor.
 - Assembly: snap the JLC panel's rails off and sand the edge before soldering
   the hand parts; a break-off tab sits partly in front of D1.
 - Tested: no bench records. The servo supply is checked in simulation, with
@@ -125,9 +135,9 @@ A6 and A7 are analog inputs only: read them with `analogRead`.
 - Known limits:
   - At 3 A, U3 can pass its 125 °C limit in still air: I estimate 111 to
     127 °C with 40 °C air at the board. Hence 2 A until measured on the bench.
-  - The voltage ratings and breaking currents of F1 and F2 are not confirmed;
-    the fuse maker's datasheets have not been read. Fuse a large battery at the
-    battery too.
+  - F2 breaks 400 A at 32 V DC and 50 A at 125 V DC (Littelfuse 451/453 datasheet, revised
+    2025-12-01). F1's voltage rating and breaking current are not confirmed: I have not read the
+    datasheet of its series, the 466. Fuse a large battery at the battery too.
   - J7's holes are 1.4 mm. I took its pin, 0.9 mm square, from the datasheet of the three-way type
     (Phoenix 1715734), which asks for 1.3 mm; at JLC's tolerance that could come out smaller than
     the pin. J7's own (1715721) has not been read.

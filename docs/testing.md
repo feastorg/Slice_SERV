@@ -16,29 +16,28 @@ supply](servo-supply.md).
   plate; one small servo rated for 5 V, its arm off; an infrared camera or a thermocouple.
 - **What can hurt:** a servo may twitch when it gets power, **also each time the stop is released, because
   the servo power comes back by itself,** and moves at full speed at the first command: fingers, hair and
-  cables out of its way. The 8.2 Ω and their plate burn fingers. C26 can burst if it is reversed. Wear
-  safety glasses.
+  cables out of its way. With USB in, the servo power also comes back by itself when a lost 12 V returns.
+  The 8.2 Ω and their plate burn fingers. C26 can burst if it is reversed. Wear safety glasses.
 - **Ground** is J1 pins 1, 5 and 10, the servo headers' GND pins, and J7's −. The oscilloscope's ground goes
   only there. The computer earths it through USB. "+5V" is the Nano's 5V pin, "the rail" is the middle pin
   of a servo header, marked "+".
 - **"Switch off"** means: send `OFF`, stop lead open, USB out, then the 12 V and the second supply off. Wait
-  until the rail reads under 1 V, about 10 s (calculated). **Never have USB in and the 12 V off while the
-  stop lead is closed:** USB then feeds the servo supply through U1.
+  until the rail reads under 1 V, about 10 s (calculated).
 - **If a servo jams or runs wild: open the stop lead** (in the Loaf: press the stop). The hardware cuts the
   servo power at once.
-- **If something smokes or gets hot: both supplies off at their output switches, and pull USB straight
-  after:** until then USB can feed the servo supply through U1.
+- **If something smokes or gets hot: both supplies off at their output switches, then USB.**
 
 ## Before power
 
 1. **Look.** Lay the board on something that does not conduct, Nano out. C26: long lead in the pad at its
-   "+". D3 and D6: their bands as on the silkscreen. JP5 ("BENCH") and JP6 ("6V: CLOSE") are open, and JP5
-   stays open.
+   "+". D3 and D6: their bands as on the silkscreen. D7, on the back: its band faces C1. JP5 ("BENCH") and
+   JP6 ("6V: CLOSE") are open, and JP5 stays open.
 2. **Measure,** meter on ohms. A climbing reading can take a minute.
 
    | Red lead | Black lead | Good | If not |
    | --- | --- | --- | --- |
-   | J1 pin 2 (12V) | GND | climbs above 10 kΩ | near 0: a short, or D3 reversed |
+   | J1 pin 2 (12V) | GND | climbs above 10 kΩ | near 0: a short, or D3 reversed. Under 10 kΩ, but not near 0: a short behind D7, see the next row |
+   | D7's band end (back) | GND | climbs above 10 kΩ | near 0: a short at C1 or U1 |
    | +5V (socket, 5V) | GND | about 1 kΩ (R27) | near 0: a short near U1, L1 or D1 |
    | U1 pin 1 (back, at `*`), on the pin itself | +5V | under 1 Ω | open: solder it. Without it +5V follows the 12 V |
    | The rail | GND | above 90 Ω (R17 may count) | near 0: a short, or D6 reversed. A reversed C26 does not show here |
@@ -54,15 +53,15 @@ are empty.
 3. Nano out, stop lead not connected. Set 6 V and switch on: +5V stays near 0 V. Raise it slowly to 12 V:
    +5V comes at 7.1 to 8.1 V and reads 4.95 to 5.10 V, under 0.05 A flows, and the rail stays at 0 V. Lower
    it: +5V goes at 6.1 to 7.4 V.
-   - +5V above 5.2 V: off at once, then check U1's pin 1. +5V missing, or at other voltages: R35, R36, U1
-     and L1.
+   - +5V above 5.2 V: off at once, then check U1's pin 1. +5V missing, or at other voltages: D7, R35, R36,
+     U1 and L1.
    - The rail is not at 0 V: the stop does not work. Check U2, U7, Q5, Q6 and Q3.
 4. **The hardware stop, without firmware.** Switch off. Clip the stop lead, open, from the socket's 5V
    through its 1 kΩ to J1 pin 6 ("ESTOP"), and check that it touches no other pin. Set 12 V, switch on, and
    close it: the rail comes up to 4.95 to 5.30 V (calculated). Open it: the rail falls under 3 V at once,
    and ends under 2.6 V. The opening proves nothing if the rail did not come up.
-   - No rail: check F1, U3, L2 and Q3. Another voltage: R6, R7. The rail comes and goes: raise the limit to
-     0.5 A. **The rail stays up when the lead is open: go no further.** Check U2, Q5 and Q6.
+   - No rail: check F1, U3, L2, Q3, Q9 and R37 to R39. Another voltage: R6, R7. The rail comes and goes:
+     raise the limit to 0.5 A. **The rail stays up when the lead is open: go no further.** Check U2, Q5 and Q6.
 
 ## USB and 12 V together
 
@@ -72,6 +71,12 @@ are empty.
    10 s, and repeat with the trigger halfway between the two readings of +5V: it must fire, or the first
    result proves nothing.
    - Above 5.5 V: check R35 and R36, and until then never have USB and 12 V on together. LED dark: check D1.
+   - **USB must not reach the 12 V.** J2 to J7 empty. USB out, and take both 12 V wires off at the supply:
+     they stay in J1. Clip the stop lead's 1 kΩ, closed, between their free ends. USB in, wait 2 s, at room
+     temperature: under 0.5 V between the ends, while +5V reads 4.3 to 4.9 V. About 4 V: D7 is shorted or
+     bridged, and you go no further. In between: D7 is warm or leaks too much, so let it cool and measure
+     again. Without the 1 kΩ more than 0.5 V is no fault.
+   - In both cases USB out, the 1 kΩ off, and the wires back on the supply, plus and minus checked.
 
 ## Functions
 
@@ -101,7 +106,15 @@ the sketch does not use it.
 10. **Released:** close it. **The rail comes back by itself,** and the servo may twitch, but it gets no
     pulse and does not move to 1500 until you send a new `SET`. That is how the board is made.
     - It moves to its old place by itself: do not use the board. The sketch is at fault.
-11. **On a Loaf** with its e-stop wired, and no other Slice in it. Switch off, take the supply wires and the
+11. **The 12 V fails,** the servo held by `SET 1 1500`. Switch only the 12 V supply off, USB stays in: the
+    rail falls, the servo goes limp, `ERR: RAIL, pulses off` comes, and the LED is amber. Wait until J1 pin 2
+    is under 1 V, but no longer than a minute, then measure R39's end nearer C10 against GND: under 0.1 V.
+    Then switch the 12 V on again: **the rail comes back by itself,** and the servo may twitch, but it does not
+    move to 1500 until you send a new `SET`.
+    - The rail stays above 3 V: switch off, and repeat the D7 test of step 5.
+    - 0.3 V or more at R39, or J1 pin 2 stays over 1 V: Q9 is shorted. The stop still works, but USB feeds
+      U3: change Q9.
+12. **On a Loaf** with its e-stop wired, and no other Slice in it. Switch off, take the supply wires and the
     stop lead off. JP5 is open. Seat the Slice with the Loaf off and its stop pressed. Loaf on, then USB:
     LED red, rail under 2.6 V. Release: LED green, 5 V. Press: the rail falls. USB out **first**, then the
     Loaf off.
@@ -113,18 +126,20 @@ Back on the bench, everything off. The supply on J1 as before, its polarity chec
 the stop lead clipped on again as in step 6, the servo off. One 8.2 Ω each on J4, J5 and J6, between "+" and
 "GND", with the plate away from the board.
 
-12. **Heat, 1.9 A from the bus.** Limit 2 A, switch on, stop lead closed: the rail stays above 4.9 V, and
+13. **Heat, 1.9 A from the bus.** Limit 2 A, switch on, stop lead closed: the rail stays above 4.9 V, and
     the supply shows about 0.9 A (calculated), or a resistor has no contact. 30 minutes, or until nothing
     rises by more than 1 °C in 5 minutes. Stay beside it. **Stop lead open at 90 °C on U3, L2 or Q3.** I
     expect U3 34 to 41 °C above the air (calculated, inside the chip). Q3's tab and L2 carry the full
     current: insulate a thermocouple with tape.
     - Write U3's temperature down: the 2 A rating waits for it.
-13. **The second supply.** Switch off. Check that its minus reads open to the first one's minus and to
+14. **The second supply.** Switch off. Check that its minus reads open to the first one's minus and to
     earth. Minus to J7 "−", the screw nearer the headers, first, then plus to J7 "+", the corner. Set 6.0 V,
     limit 3 A. Switch on: `ext:1`, and the rail follows J7, less than 0.1 V under it, at 2.2 A. The 12 V
-    supply falls under 0.1 A. Switch the second supply off: `ext:0`, and the rail is back at 5 V.
+    supply falls under 0.1 A. **Open the stop lead: the rail falls under 3 V at once, with 6 V still on J7.**
+    Close it: the rail comes back. Switch the second supply off: `ext:0`, and the rail is back at 5 V.
     - The rail stays at 5 V with 6 V on J7: check F2, U5, Q1 and Q2.
-14. **Its over-voltage cut-off.** Switch off, and take the three 8.2 Ω off. Limit 0.2 A, both supplies on.
+    - The rail stays up with the lead open: go no further. Check Q2, U5 and Q5.
+15. **Its over-voltage cut-off.** Switch off, and take the three 8.2 Ω off. Limit 0.2 A, both supplies on.
     Raise the second one slowly from 6 V: the rail follows, and somewhere from 9.4 to 10.3 V it lets go and
     sinks, under 3 V within about 15 s (calculated). **Stop at 10.5 V.** Lower it: the rail comes back at
     9.4 to 8.6 V.
@@ -147,8 +162,10 @@ not drop when power goes.
 | Board number, sketch commit, instruments | | | |
 | 3: +5V comes, reads, goes | 7.1 to 8.1 V, 4.95 to 5.10 V, 6.1 to 7.4 V | | |
 | 4: the rail, stop released and open | 4.95 to 5.30 V, under 2.6 V | | |
+| 5: the 12 V wires on USB alone, 1 kΩ | under 0.5 V | | |
 | 5: peak on +5V | under 5.5 V | | |
-| 12: U3, L2, Q3 at 1.9 A, and the air | under 90 °C | | |
-| 13: J7 to rail at 2.2 A | under 0.1 V | | |
-| 14: cut-off, and back | 9.4 to 10.3 V, 9.4 to 8.6 V | | |
-| 6, 7, 8, 9, 10 and 11: as written | yes | | |
+| 11: R39, the 12 V off and USB in | under 0.1 V | | |
+| 13: U3, L2, Q3 at 1.9 A, and the air | under 90 °C | | |
+| 14: J7 to rail at 2.2 A | under 0.1 V | | |
+| 15: cut-off, and back | 9.4 to 10.3 V, 9.4 to 8.6 V | | |
+| 6 to 12: as written | yes | | |

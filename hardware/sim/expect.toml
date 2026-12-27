@@ -3,7 +3,7 @@
 # the design must do, not how accurate the parts are. NOT checked: the buck's switching, ripple and
 # loop, the LM74800's fast-path delays, heat, and anything that needs the real servos.
 
-mirrors = ["C20", "C21", "C22", "R10", "R11", "R12", "C23", "R1", "R2", "R26", "R27", "R28", "C8", "C31", "R3", "R4", "R5", "R13", "R14", "C24", "R16",
+mirrors = ["C20", "C21", "C22", "R10", "R11", "R12", "C23", "R1", "R2", "R26", "R27", "R28", "C8", "C31", "R3", "R4", "R5", "R13", "R14", "C24", "R16", "R37", "R38", "R39",
            "R6", "R7", "R8", "C15", "C16", "C17", "C18", "R9", "C27", "C28", "R17", "R18", "R19", "R25",
            "C10", "C11", "C12", "C13", "C14", "L2"]
 
@@ -51,6 +51,11 @@ pins = ["3", "1", "2"]
 [ic.Q5]
 value = "2N7002"
 line = "MQ5"
+pins = ["3", "1", "2"]
+
+[ic.Q9]
+value = "2N7002"
+line = "MQ9"
 pins = ["3", "1", "2"]
 
 [ic.Q6]
@@ -950,3 +955,63 @@ case = "open_line"
 name = "rail"
 meas = "max v(srv) from=0 to=40m"
 max = 0.05
+
+# ---- The 12 V goes at 320 ms with one holding servo, while USB keeps +5 V at 4.4 V and the stop is released
+[[case]]
+name = "usb_no12v"
+analysis = ".tran 5u 420m"
+alter = ["alter @V5[dc] = 4.4", "alter @V12[pulse] = [ 12 0 320m 1m 1u 1 2 ]", "alter @Viload[dc] = 0.3"]
+
+[[measure]]
+case = "usb_no12v"
+name = "en_before"
+meas = "find v(u3_en) at=319m"
+min = 3
+
+[[measure]]
+case = "usb_no12v"
+name = "drive"
+meas = "min v(buck_en) from=325m to=420m"
+min = 4  # the stop is still released: only Q9 keeps the enable down
+
+[[measure]]
+case = "usb_no12v"
+name = "en_over_vin"
+expr = "maximum(v(u3_en) - v(v12s))"
+max = 0.05  # LMR33630: EN at most 0.3 V above VIN
+
+[[measure]]
+case = "usb_no12v"
+name = "rail"
+meas = "find v(srv) at=419m"
+max = 3
+
+# ---- The stop at 30 ms while the buck feeds one holding servo
+[[case]]
+name = "stop_bus"
+analysis = ".tran 1u 60m"
+alter = ["alter @Vstop[pulse] = [ 0 5 5m 1u 1u 25m 1 ]", "alter @Viload[pulse] = [ 0 0.3 20m 10u 10u 1 2 ]"]
+
+[[measure]]
+case = "stop_bus"
+name = "en_run"
+meas = "find v(u3_en) at=29m"
+min = 1.8  # LMR33630 starts at 1.26 V at most
+
+[[measure]]
+case = "stop_bus"
+name = "t_en"
+meas = "trig v(estop_ok) val=2.5 fall=1 targ v(u3_en) val=1.08 fall=1"
+max = 10e-6  # R16 with Q5, Q6 and Q9; LMR33630 stops switching below 1.08 V at the least
+
+[[measure]]
+case = "stop_bus"
+name = "en_after"
+meas = "max v(u3_en) from=31m to=60m"
+max = 0.3
+
+[[measure]]
+case = "stop_bus"
+name = "t_3v"
+meas = "when v(srv)=3 fall=1"
+max = 40e-3
